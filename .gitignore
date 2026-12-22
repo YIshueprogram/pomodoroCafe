@@ -1,0 +1,21 @@
+# 忽略构建产物
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Android
+app/build/
+.kotlin/
+*.apk
+*.aab
+
+# 系统文件
+Thumbs.db
+*.log

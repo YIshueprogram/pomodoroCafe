@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- p3R 简约风格配色：柔和奶油底 + 番茄红主色 + 茶色点缀 -->
+    <color name="cream_bg">#FAF6F0</color>
+    <color name="tomato_red">#E85D4A</color>
+    <color name="tomato_red_dark">#C94A38</color>
+    <color name="tea_green">#7FA98B</color>
+    <color name="coffee_brown">#6B4F3F</color>
+    <color name="text_primary">#3A2E2A</color>
+    <color name="text_secondary">#8A7A70</color>
+    <color name="card_white">#FFFFFF</color>
+    <color name="accent_gold">#E8B84B</color>
+</resources>
