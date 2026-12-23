@@ -243,6 +243,9 @@ class TimerService : Service() {
     }
 
     private fun notifyPhaseComplete() {
+        // p3R 电子感提示音：提醒用户休息 / 该专注了（后台到点同样会响）
+        SoundEffects.init(applicationContext)
+        SoundEffects.playPhaseComplete()
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
             getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
         else

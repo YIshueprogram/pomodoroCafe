@@ -13,6 +13,7 @@ object SoundEffects {
 
     private var pool: SoundPool? = null
     private var levelUpId = 0
+    private var phaseCompleteId = 0
 
     fun init(context: Context) {
         if (pool != null) return
@@ -26,6 +27,7 @@ object SoundEffects {
                 .setAudioAttributes(attrs)
                 .build()
             levelUpId = p.load(context.applicationContext, R.raw.level_up, 1)
+            phaseCompleteId = p.load(context.applicationContext, R.raw.phase_complete, 1)
             pool = p
         } catch (_: Exception) { }
     }
@@ -38,9 +40,18 @@ object SoundEffects {
         } catch (_: Exception) { }
     }
 
+    /** 播放 p3R 电子感阶段完成提示音（提醒休息 / 开始专注） */
+    fun playPhaseComplete() {
+        if (phaseCompleteId == 0) return
+        try {
+            pool?.play(phaseCompleteId, 0.8f, 0.8f, 1, 0, 1f)
+        } catch (_: Exception) { }
+    }
+
     fun release() {
         try { pool?.release() } catch (_: Exception) { }
         pool = null
         levelUpId = 0
+        phaseCompleteId = 0
     }
 }
