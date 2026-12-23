@@ -78,6 +78,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         .map { list -> buildWeeklyStats(list) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** 全部历史：dateKey("yyyy-MM-dd") -> 当日专注分钟数，供学习日历查询任意一天 */
+    val dailyFocusMinutes: StateFlow<Map<String, Int>> = focusSessions
+        .map { list ->
+            list.groupBy { it.dateKey }.mapValues { (_, items) -> items.sumOf { it.durationMinutes } }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
+
     // ===== 抽卡结果提示 =====
     private val _drawResult = MutableStateFlow<CardEntity?>(null)
     val drawResult: StateFlow<CardEntity?> = _drawResult.asStateFlow()

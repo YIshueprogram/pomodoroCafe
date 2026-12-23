@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.pomodoro.cafe.domain.Phase
 import com.pomodoro.cafe.domain.TimerStatus
 import com.pomodoro.cafe.ui.MainViewModel
+import com.pomodoro.cafe.ui.components.StudyCalendarCard
 import com.pomodoro.cafe.ui.components.StudyStatsCard
 import com.pomodoro.cafe.ui.components.TimerSettingsDialog
 import com.pomodoro.cafe.ui.theme.CreamBg
@@ -63,6 +64,7 @@ fun TimerScreen(viewModel: MainViewModel) {
     val settings by viewModel.timerSettings.collectAsState()
     val todayMinutes by viewModel.todayFocusMinutes.collectAsState()
     val weekly by viewModel.weeklyFocusStats.collectAsState()
+    val dailyMinutes by viewModel.dailyFocusMinutes.collectAsState()
 
     var showSettings by remember { mutableStateOf(false) }
 
@@ -165,6 +167,11 @@ fun TimerScreen(viewModel: MainViewModel) {
 
         // 今日学习时长 + 近 7 天柱状图
         StudyStatsCard(todayMinutes = todayMinutes, weekly = weekly)
+
+        Spacer(Modifier.height(14.dp))
+
+        // 学习日历：翻看任意月份的每日专注时长
+        StudyCalendarCard(dailyMinutes = dailyMinutes)
 
         Spacer(Modifier.height(20.dp))
 
