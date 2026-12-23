@@ -105,6 +105,9 @@ class TimerEngine(
     private var lastRealMs: Long = 0L
     private var unsettledFocusMs: Long = 0L
 
+    /** 当前阶段剩余毫秒（供通知 Chronometer 设定结束时刻，比整秒更精确） */
+    val remainingMsCurrent: Long get() = remainingMs.coerceAtLeast(0L)
+
     /** 动态更新自定义时长与循环次数（由设置保存/启动时调用） */
     fun updateSettings(
         focusMinutes: Int,

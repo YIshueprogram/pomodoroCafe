@@ -4,7 +4,6 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.pomodoro.cafe.data.CardCatalog
 import com.pomodoro.cafe.data.CardEntity
 import com.pomodoro.cafe.data.DiaryEntity
 import com.pomodoro.cafe.data.FocusSessionEntity
@@ -13,12 +12,8 @@ import com.pomodoro.cafe.data.ScheduleEntity
 import com.pomodoro.cafe.data.SongEntity
 import com.pomodoro.cafe.data.TaskEntity
 import com.pomodoro.cafe.data.TimerSettingsEntity
-import com.pomodoro.cafe.domain.FocusDeltaEvent
 import com.pomodoro.cafe.domain.GachaEngine
-import com.pomodoro.cafe.domain.LevelSystem
-import com.pomodoro.cafe.domain.TimerStatus
 import com.pomodoro.cafe.service.MusicPlayer
-import com.pomodoro.cafe.service.TimerPersistence
 import com.pomodoro.cafe.service.TimerService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -96,10 +91,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val toast: StateFlow<String?> = _toast.asStateFlow()
 
     init {
-        // 先订阅引擎事件，确保恢复补算时产生的事件都能被接收（避免竞态丢失）
+        // 引擎状态恢复与按秒结算已由 PomodoroApp 常驻处理（不依赖界面存活），
+        // 这里只订阅面向界面的提示事件。
         viewModelScope.launch {
-            TimerService.engine.focusDelta.collect { event ->
-                onFocusDelta(event)
+            (getApplication() as com.pomodoro.cafe.PomodoroApp).globalToast.collect { msg ->
+                _toast.value = msg
             }
         }
         viewModelScope.launch {
@@ -113,19 +109,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     val cycles = timerSettings.value.cycles
                     _toast.value = "🎉 完成本轮 $cycles 次专注！点击开始可开启新一轮"
                 }
-            }
-        }
-        // 待订阅就绪后，先恢复计时状态（按真实时间补算后台流逝），再应用自定义时长
-        // 注意：必须先 restore 再 applySettings，否则 updateSettings 触发的持久化会覆盖真实快照
-        viewModelScope.launch {
-            seedDataIfNeeded()
-            TimerService.engine.focusDeltaSubscribers.first { it > 0 }
-            TimerPersistence.restore(getApplication(), TimerService.engine)
-            val settings = db.timerSettingsDao().getSettings().first() ?: TimerSettingsEntity()
-            applySettingsToEngine(settings)
-            // 若恢复后仍在计时，确保前台服务已拉起，继续后台走时
-            if (TimerService.engine.state.value.status == TimerStatus.RUNNING) {
-                TimerService.start(getApplication())
             }
         }
     }
@@ -163,16 +146,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 首次启动：写入初始玩家和卡池 */
-    private suspend fun seedDataIfNeeded() {
-        if (db.playerDao().getPlayer().first() == null) {
-            db.playerDao().insert(PlayerEntity())
-        }
-        if (db.cardDao().totalCount() == 0) {
-            db.cardDao().insertAll(CardCatalog.CARD_POOL)
-        }
-    }
-
     // ===== 计时控制 =====
     fun startTimer() {
         TimerService.start(getApplication())
@@ -202,44 +175,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 本轮全部完成后，开启新一轮循环 */
     fun startNewCycle() {
         TimerService.engine.startNewCycle()
-    }
-
-    /**
-     * 按实际专注秒数结算：用了多久就加多久经验与学习时长。
-     * 每秒增量实时落库，不足 1 分钟的秒数存进余量，满 60 秒折算 1 点经验，绝不丢失。
-     */
-    fun onFocusDelta(event: FocusDeltaEvent) {
-        val seconds = event.seconds.coerceAtLeast(0)
-        if (seconds == 0) return
-        viewModelScope.launch {
-            val p = db.playerDao().getPlayer().first() ?: PlayerEntity()
-            val totalSec = p.expRemainderSeconds + seconds
-            val gainedMinutes = totalSec / 60
-            val remainder = totalSec % 60
-            val result = LevelSystem.addExp(
-                p.level, p.exp, gainedMinutes * LevelSystem.EXP_PER_MINUTE
-            )
-            val packsGained = result.levelsGained // 每升 1 级给 1 个卡包
-            val updated = p.copy(
-                level = result.newLevel,
-                exp = result.newExp,
-                cardPacks = p.cardPacks + packsGained,
-                totalFocusMinutes = p.totalFocusMinutes + gainedMinutes,
-                expRemainderSeconds = remainder
-            )
-            db.playerDao().insert(updated)
-            // 按实际秒数写入专注记录（归属到完成时刻的本地日期，跨午夜也准确）
-            db.focusSessionDao().insert(
-                FocusSessionEntity(
-                    dateKey = dateKeyOf(event.timestamp),
-                    durationSeconds = seconds,
-                    completedAt = event.timestamp
-                )
-            )
-            if (packsGained > 0) {
-                _toast.value = "升级啦！Lv.${result.newLevel}，获得 ${packsGained} 个卡包"
-            }
-        }
     }
 
     // ===== 任务 =====
