@@ -15,11 +15,17 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -27,10 +33,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
@@ -39,18 +49,25 @@ import androidx.compose.ui.unit.sp
 import com.pomodoro.cafe.domain.Phase
 import com.pomodoro.cafe.domain.TimerStatus
 import com.pomodoro.cafe.ui.MainViewModel
+import com.pomodoro.cafe.ui.components.StudyStatsCard
+import com.pomodoro.cafe.ui.components.TimerSettingsDialog
 import com.pomodoro.cafe.ui.theme.CreamBg
 import com.pomodoro.cafe.ui.theme.TeaGreen
-import com.pomodoro.cafe.ui.theme.TomatoRed
 import com.pomodoro.cafe.ui.theme.TextSecondary
+import com.pomodoro.cafe.ui.theme.TomatoRed
 
 @Composable
 fun TimerScreen(viewModel: MainViewModel) {
     val state by viewModel.timerState.collectAsState()
     val player by viewModel.player.collectAsState()
+    val settings by viewModel.timerSettings.collectAsState()
+    val todayMinutes by viewModel.todayFocusMinutes.collectAsState()
+    val weekly by viewModel.weeklyFocusStats.collectAsState()
+
+    var showSettings by remember { mutableStateOf(false) }
 
     val isFocus = state.phase == Phase.FOCUS
-    val phaseColor = if (isFocus) TomatoRed else TeaGreen
+    val phaseColor = if (state.cycleCompleted) TeaGreen else if (isFocus) TomatoRed else TeaGreen
 
     // 平滑过渡动画
     val animatedColor by animateColorAsState(
@@ -59,7 +76,9 @@ fun TimerScreen(viewModel: MainViewModel) {
         label = "phaseColor"
     )
 
-    val progress = if (state.totalSeconds > 0) {
+    val progress = if (state.cycleCompleted) {
+        1f
+    } else if (state.totalSeconds > 0) {
         state.remainingSeconds.toFloat() / state.totalSeconds.toFloat()
     } else 1f
 
@@ -73,12 +92,36 @@ fun TimerScreen(viewModel: MainViewModel) {
         modifier = Modifier
             .fillMaxSize()
             .background(CreamBg)
-            .padding(24.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
 
-        // 顶部：等级 + 卡包
+        // 顶部标题 + 设置按钮
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "番茄咖啡",
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            IconButton(onClick = { showSettings = true }) {
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = "番茄钟设置",
+                    tint = TextSecondary
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        // 等级 + 卡包
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -97,7 +140,7 @@ fun TimerScreen(viewModel: MainViewModel) {
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        "专注 ${player.totalFocusMinutes} 分钟",
+                        "累计专注 ${player.totalFocusMinutes} 分钟",
                         fontSize = 12.sp,
                         color = TextSecondary
                     )
@@ -118,7 +161,12 @@ fun TimerScreen(viewModel: MainViewModel) {
             }
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(14.dp))
+
+        // 今日学习时长 + 近 7 天柱状图
+        StudyStatsCard(todayMinutes = todayMinutes, weekly = weekly)
+
+        Spacer(Modifier.height(20.dp))
 
         // 阶段切换 chips
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,12 +180,47 @@ fun TimerScreen(viewModel: MainViewModel) {
             }
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(12.dp))
+
+        // 循环轮次进度
+        val currentRound = (state.completedFocusCount + 1).coerceAtMost(state.targetCycles)
+        Text(
+            if (state.cycleCompleted) {
+                "🎉 本轮 ${state.targetCycles} 次专注全部完成"
+            } else {
+                "第 $currentRound / ${state.targetCycles} 轮 · 专注 ${settings.focusMinutes} 分 / 休息 ${settings.shortBreakMinutes} 分"
+            },
+            fontSize = 12.sp,
+            color = TextSecondary
+        )
+        if (state.targetCycles <= 10) {
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                (0 until state.targetCycles).forEach { i ->
+                    val done = i < state.completedFocusCount
+                    val active = i == state.completedFocusCount && !state.cycleCompleted
+                    Box(
+                        modifier = Modifier
+                            .size(if (active) 10.dp else 8.dp)
+                            .background(
+                                color = when {
+                                    done || state.cycleCompleted -> TeaGreen
+                                    active -> TomatoRed
+                                    else -> Color(0xFFDDD4C8)
+                                },
+                                shape = CircleShape
+                            )
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
 
         // 计时圆环
         Box(contentAlignment = Alignment.Center) {
-            Canvas(modifier = Modifier.size(280.dp)) {
-                val strokeWidth = 18.dp.toPx()
+            Canvas(modifier = Modifier.size(260.dp)) {
+                val strokeWidth = 16.dp.toPx()
                 val inset = strokeWidth / 2
                 val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
 
@@ -168,19 +251,19 @@ fun TimerScreen(viewModel: MainViewModel) {
                 val ss = state.remainingSeconds % 60
                 Text(
                     String.format("%02d:%02d", mm, ss),
-                    fontSize = 56.sp,
+                    fontSize = 52.sp,
                     fontWeight = FontWeight.Bold,
                     color = animatedColor
                 )
                 Text(
-                    state.phase.label(),
-                    fontSize = 16.sp,
+                    if (state.cycleCompleted) "已完成" else state.phase.label(),
+                    fontSize = 15.sp,
                     color = TextSecondary
                 )
             }
         }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
 
         // 控制按钮
         Row(
@@ -197,10 +280,10 @@ fun TimerScreen(viewModel: MainViewModel) {
 
             Button(
                 onClick = {
-                    if (state.status == TimerStatus.RUNNING) {
-                        viewModel.pauseTimer()
-                    } else {
-                        viewModel.startTimer()
+                    when {
+                        state.cycleCompleted -> viewModel.startNewCycle()
+                        state.status == TimerStatus.RUNNING -> viewModel.pauseTimer()
+                        else -> viewModel.startTimer()
                     }
                 },
                 shape = CircleShape,
@@ -208,8 +291,12 @@ fun TimerScreen(viewModel: MainViewModel) {
                 colors = ButtonDefaults.buttonColors(containerColor = animatedColor)
             ) {
                 Text(
-                    if (state.status == TimerStatus.RUNNING) "暂停" else "开始",
-                    fontSize = 18.sp,
+                    when {
+                        state.cycleCompleted -> "新一轮"
+                        state.status == TimerStatus.RUNNING -> "暂停"
+                        else -> "开始"
+                    },
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -222,5 +309,18 @@ fun TimerScreen(viewModel: MainViewModel) {
                 Text("跳过", fontSize = 13.sp)
             }
         }
+
+        Spacer(Modifier.height(28.dp))
+    }
+
+    // 自定义设置弹窗
+    if (showSettings) {
+        TimerSettingsDialog(
+            settings = settings,
+            onDismiss = { showSettings = false },
+            onSave = { focus, short, long, cycles ->
+                viewModel.saveTimerSettings(focus, short, long, cycles)
+            }
+        )
     }
 }

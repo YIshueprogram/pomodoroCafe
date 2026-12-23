@@ -108,11 +108,16 @@ class TimerService : Service() {
         val ss = s.remainingSeconds % 60
         val timeText = String.format("%02d:%02d", mm, ss)
         val toggleLabel = if (s.status == TimerStatus.RUNNING) "暂停" else "继续"
+        val contentText = if (s.cycleCompleted) {
+            "本轮 ${s.targetCycles} 次专注全部完成，点击开始新一轮"
+        } else {
+            "第 ${s.completedFocusCount + 1}/${s.targetCycles} 轮 · 点击返回应用"
+        }
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("${s.phase.label()} · $timeText")
-            .setContentText("专注循环中，点击返回应用")
+            .setContentText(contentText)
             .setOngoing(true)
             .setContentIntent(contentIntent)
             .addAction(0, toggleLabel, togglePending)
