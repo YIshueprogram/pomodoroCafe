@@ -38,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -67,6 +68,8 @@ fun TimerScreen(viewModel: MainViewModel) {
     val dailyMinutes by viewModel.dailyFocusMinutes.collectAsState()
 
     var showSettings by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val isBatteryOptimized = viewModel.isIgnoringBatteryOptimizations()
 
     val isFocus = state.phase == Phase.FOCUS
     val phaseColor = if (state.cycleCompleted) TeaGreen else if (isFocus) TomatoRed else TeaGreen
@@ -324,6 +327,24 @@ fun TimerScreen(viewModel: MainViewModel) {
     if (showSettings) {
         TimerSettingsDialog(
             settings = settings,
+            isBatteryOptimized = isBatteryOptimized,
+            onOpenBatterySettings = {
+                try {
+                    val intent = android.content.Intent(
+                        android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+                    ).apply {
+                        data = android.net.Uri.parse("package:${context.packageName}")
+                    }
+                    context.startActivity(intent)
+                } catch (_: Exception) {
+                    // 部分 ROM 不支持该 action，降级到电池优化设置列表
+                    try {
+                        context.startActivity(
+                            android.content.Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                        )
+                    } catch (_: Exception) { }
+                }
+            },
             onDismiss = { showSettings = false },
             onSave = { focus, short, long, cycles ->
                 viewModel.saveTimerSettings(focus, short, long, cycles)

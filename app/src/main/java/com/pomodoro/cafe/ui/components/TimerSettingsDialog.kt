@@ -37,6 +37,8 @@ import com.pomodoro.cafe.ui.theme.TomatoRed
 @Composable
 fun TimerSettingsDialog(
     settings: TimerSettingsEntity,
+    isBatteryOptimized: Boolean = true,
+    onOpenBatterySettings: () -> Unit = {},
     onDismiss: () -> Unit,
     onSave: (focus: Int, shortBreak: Int, longBreak: Int, cycles: Int) -> Unit
 ) {
@@ -70,6 +72,37 @@ fun TimerSettingsDialog(
                     color = com.pomodoro.cafe.ui.theme.TextSecondary,
                     lineHeight = 16.sp
                 )
+                Spacer(Modifier.height(12.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = CreamBg,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            "后台计时保活",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            if (isBatteryOptimized)
+                                "已加入电池优化白名单，切到别的 App 也能持续计时。经验与学习时长按实际专注秒数精确累计。"
+                            else
+                                "检测到电池优化开启，切后台可能导致计时被冻结。点下方按钮把本 App 设为「不优化 / 允许后台运行」，并允许通知与自启动。",
+                            fontSize = 11.sp,
+                            color = com.pomodoro.cafe.ui.theme.TextSecondary,
+                            lineHeight = 16.sp
+                        )
+                        if (!isBatteryOptimized) {
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(onClick = onOpenBatterySettings) {
+                                Text("去设置后台保活", fontWeight = FontWeight.Bold, color = TomatoRed)
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {

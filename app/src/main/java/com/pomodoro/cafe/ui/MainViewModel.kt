@@ -13,10 +13,12 @@ import com.pomodoro.cafe.data.ScheduleEntity
 import com.pomodoro.cafe.data.SongEntity
 import com.pomodoro.cafe.data.TaskEntity
 import com.pomodoro.cafe.data.TimerSettingsEntity
-import com.pomodoro.cafe.domain.FocusCompleteEvent
+import com.pomodoro.cafe.domain.FocusDeltaEvent
 import com.pomodoro.cafe.domain.GachaEngine
 import com.pomodoro.cafe.domain.LevelSystem
+import com.pomodoro.cafe.domain.TimerStatus
 import com.pomodoro.cafe.service.MusicPlayer
+import com.pomodoro.cafe.service.TimerPersistence
 import com.pomodoro.cafe.service.TimerService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -68,9 +70,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val focusSessions: StateFlow<List<FocusSessionEntity>> = db.focusSessionDao().getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** 今日累计专注分钟数 */
+    /** 今日累计专注分钟数（按真实秒数求和后折算分钟，向下取整） */
     val todayFocusMinutes: StateFlow<Int> = focusSessions
-        .map { list -> list.filter { it.dateKey == todayKey() }.sumOf { it.durationMinutes } }
+        .map { list -> list.filter { it.dateKey == todayKey() }.sumOf { it.durationSeconds } / 60 }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     /** 最近 7 天每日专注分钟数（从早到晚） */
@@ -81,7 +83,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 全部历史：dateKey("yyyy-MM-dd") -> 当日专注分钟数，供学习日历查询任意一天 */
     val dailyFocusMinutes: StateFlow<Map<String, Int>> = focusSessions
         .map { list ->
-            list.groupBy { it.dateKey }.mapValues { (_, items) -> items.sumOf { it.durationMinutes } }
+            list.groupBy { it.dateKey }
+                .mapValues { (_, items) -> items.sumOf { it.durationSeconds } / 60 }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
@@ -93,25 +96,36 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val toast: StateFlow<String?> = _toast.asStateFlow()
 
     init {
+        // 先订阅引擎事件，确保恢复补算时产生的事件都能被接收（避免竞态丢失）
         viewModelScope.launch {
-            seedDataIfNeeded()
-            // 启动时把已保存的自定义时长/循环次数应用到计时引擎
-            val settings = db.timerSettingsDao().getSettings().first() ?: TimerSettingsEntity()
-            applySettingsToEngine(settings)
-        }
-        // 监听专注完成事件，自动结算经验/卡包并记录学习时长
-        viewModelScope.launch {
-            TimerService.engine.focusCompleted.collect { event ->
-                onFocusCompleted(event)
+            TimerService.engine.focusDelta.collect { event ->
+                onFocusDelta(event)
             }
         }
-        // 监听全部循环完成事件，给出提示
+        viewModelScope.launch {
+            TimerService.engine.focusCompleted.collect { event ->
+                _toast.value = "专注阶段完成 +${event.minutes} 分钟，休息一下吧"
+            }
+        }
         viewModelScope.launch {
             TimerService.engine.allCyclesCompleted.collect { timestamp ->
                 if (timestamp > 0) {
                     val cycles = timerSettings.value.cycles
                     _toast.value = "🎉 完成本轮 $cycles 次专注！点击开始可开启新一轮"
                 }
+            }
+        }
+        // 待订阅就绪后，先恢复计时状态（按真实时间补算后台流逝），再应用自定义时长
+        // 注意：必须先 restore 再 applySettings，否则 updateSettings 触发的持久化会覆盖真实快照
+        viewModelScope.launch {
+            seedDataIfNeeded()
+            TimerService.engine.focusDeltaSubscribers.first { it > 0 }
+            TimerPersistence.restore(getApplication(), TimerService.engine)
+            val settings = db.timerSettingsDao().getSettings().first() ?: TimerSettingsEntity()
+            applySettingsToEngine(settings)
+            // 若恢复后仍在计时，确保前台服务已拉起，继续后台走时
+            if (TimerService.engine.state.value.status == TimerStatus.RUNNING) {
+                TimerService.start(getApplication())
             }
         }
     }
@@ -190,32 +204,40 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         TimerService.engine.startNewCycle()
     }
 
-    /** 专注阶段完成：按实际时长结算经验 + 升级给卡包 + 记录今日学习时长 */
-    fun onFocusCompleted(event: FocusCompleteEvent) {
+    /**
+     * 按实际专注秒数结算：用了多久就加多久经验与学习时长。
+     * 每秒增量实时落库，不足 1 分钟的秒数存进余量，满 60 秒折算 1 点经验，绝不丢失。
+     */
+    fun onFocusDelta(event: FocusDeltaEvent) {
+        val seconds = event.seconds.coerceAtLeast(0)
+        if (seconds == 0) return
         viewModelScope.launch {
-            val minutes = event.minutes.coerceAtLeast(1)
             val p = db.playerDao().getPlayer().first() ?: PlayerEntity()
-            val result = LevelSystem.addExp(p.level, p.exp, minutes * LevelSystem.EXP_PER_MINUTE)
+            val totalSec = p.expRemainderSeconds + seconds
+            val gainedMinutes = totalSec / 60
+            val remainder = totalSec % 60
+            val result = LevelSystem.addExp(
+                p.level, p.exp, gainedMinutes * LevelSystem.EXP_PER_MINUTE
+            )
             val packsGained = result.levelsGained // 每升 1 级给 1 个卡包
             val updated = p.copy(
                 level = result.newLevel,
                 exp = result.newExp,
                 cardPacks = p.cardPacks + packsGained,
-                totalFocusMinutes = p.totalFocusMinutes + minutes
+                totalFocusMinutes = p.totalFocusMinutes + gainedMinutes,
+                expRemainderSeconds = remainder
             )
             db.playerDao().insert(updated)
-            // 写入专注记录，供今日学习时长与近 7 天统计
+            // 按实际秒数写入专注记录（归属到完成时刻的本地日期，跨午夜也准确）
             db.focusSessionDao().insert(
                 FocusSessionEntity(
-                    dateKey = todayKey(),
-                    durationMinutes = minutes,
+                    dateKey = dateKeyOf(event.timestamp),
+                    durationSeconds = seconds,
                     completedAt = event.timestamp
                 )
             )
             if (packsGained > 0) {
                 _toast.value = "升级啦！Lv.${result.newLevel}，获得 ${packsGained} 个卡包"
-            } else {
-                _toast.value = "专注完成 +${minutes * LevelSystem.EXP_PER_MINUTE} 经验"
             }
         }
     }
@@ -449,6 +471,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 是否已加入电池优化白名单（未加入时国产 ROM 易在切后台后杀掉计时服务） */
+    fun isIgnoringBatteryOptimizations(): Boolean {
+        return try {
+            val app = getApplication<Application>()
+            val pm = app.getSystemService(android.content.Context.POWER_SERVICE) as android.os.PowerManager
+            pm.isIgnoringBatteryOptimizations(app.packageName)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         MusicPlayer.release()
@@ -463,14 +496,16 @@ data class DayFocusStat(
     val isToday: Boolean
 )
 
-private fun todayKey(): String =
+private fun todayKey(): String = dateKeyOf(System.currentTimeMillis())
+
+private fun dateKeyOf(timestamp: Long): String =
     java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
-        .format(java.util.Calendar.getInstance().time)
+        .format(java.util.Date(timestamp))
 
 /** 生成最近 7 天（含今天）每天的专注分钟数 */
 private fun buildWeeklyStats(sessions: List<FocusSessionEntity>): List<DayFocusStat> {
     val byDate = sessions.groupBy { it.dateKey }
-        .mapValues { (_, list) -> list.sumOf { it.durationMinutes } }
+        .mapValues { (_, list) -> list.sumOf { it.durationSeconds } / 60 }
     val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
     val cal = java.util.Calendar.getInstance()
     cal.add(java.util.Calendar.DAY_OF_YEAR, -6)

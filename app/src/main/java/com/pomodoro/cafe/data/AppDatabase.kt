@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TimerSettingsEntity::class,
         FocusSessionEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -63,6 +63,36 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v3 -> v4：专注记录由分钟改为秒级精度，玩家表新增经验余秒字段。
+         * 迁移时把旧的 durationMinutes * 60 转为 durationSeconds，历史学习统计不丢失。
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `focus_session_new` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `dateKey` TEXT NOT NULL,
+                        `durationSeconds` INTEGER NOT NULL,
+                        `completedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    """
+                    INSERT INTO `focus_session_new` (`id`, `dateKey`, `durationSeconds`, `completedAt`)
+                    SELECT `id`, `dateKey`, `durationMinutes` * 60, `completedAt` FROM `focus_session`
+                    """.trimIndent()
+                )
+                db.execSQL("DROP TABLE `focus_session`")
+                db.execSQL("ALTER TABLE `focus_session_new` RENAME TO `focus_session`")
+                db.execSQL(
+                    "ALTER TABLE `player` ADD COLUMN `expRemainderSeconds` INTEGER NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -70,7 +100,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "pomodoro_cafe.db"
                 )
-                    .addMigrations(MIGRATION_2_3)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration()
                     .build().also { INSTANCE = it }
             }
