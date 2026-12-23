@@ -1,15 +1,20 @@
 package com.pomodoro.cafe.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -23,12 +28,16 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pomodoro.cafe.data.CardCatalog
 import com.pomodoro.cafe.data.CardEntity
+import com.pomodoro.cafe.ui.components.CardArtwork
+import com.pomodoro.cafe.ui.theme.TextSecondary
 
 /**
  * 全局提示层：显示 toast 和抽卡结果。
@@ -76,6 +85,9 @@ fun GlobalOverlay(viewModel: MainViewModel) {
 @Composable
 private fun DrawResultDialog(card: CardEntity, onDismiss: () -> Unit) {
     val rarityColor = Color(CardCatalog.Rarity.color(card.rarity))
+    val series = CardCatalog.seriesOf(card.cardId)
+    val isHighRarity = card.rarity >= CardCatalog.Rarity.SR
+
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
@@ -83,7 +95,12 @@ private fun DrawResultDialog(card: CardEntity, onDismiss: () -> Unit) {
         },
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("获得新卡片！", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (isHighRarity) "抽到稀有角色！" else "获得新卡片！",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = rarityColor
+                )
             }
         },
         text = {
@@ -91,27 +108,58 @@ private fun DrawResultDialog(card: CardEntity, onDismiss: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.7f)
-                        .padding(vertical = 12.dp)
-                        .background(rarityColor, RoundedCornerShape(16.dp)),
-                    contentAlignment = Alignment.Center
+                // 稀有度光晕 + 卡面渐显
+                AnimatedVisibility(
+                    visible = true,
+                    enter = fadeIn(tween(320)) + scaleIn(tween(380))
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.68f)
+                            .padding(4.dp)
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                if (isHighRarity) rarityColor.copy(alpha = 0.35f)
+                                else rarityColor.copy(alpha = 0.18f)
+                            )
+                            .padding(4.dp)
+                    ) {
+                        CardArtwork(
+                            card = card,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(3f / 4f),
+                            cornerShape = RoundedCornerShape(16.dp)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    card.name,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                if (series.isNotBlank()) {
                     Text(
-                        card.name,
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(vertical = 32.dp)
+                        series,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
                     )
                 }
+                Spacer(Modifier.height(4.dp))
                 Text(
                     CardCatalog.Rarity.label(card.rarity),
                     color = rarityColor,
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 8.dp)
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "在卡牌仓库点这张卡，可从相册换上角色截图",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center
                 )
             }
         }

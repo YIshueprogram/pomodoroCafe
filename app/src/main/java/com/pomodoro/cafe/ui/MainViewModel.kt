@@ -4,6 +4,7 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.pomodoro.cafe.data.CardCatalog
 import com.pomodoro.cafe.data.CardEntity
 import com.pomodoro.cafe.data.DiaryEntity
 import com.pomodoro.cafe.data.FocusSessionEntity
@@ -275,6 +276,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearDrawResult() {
         _drawResult.value = null
+    }
+
+    /** 为指定卡片导入自定义卡图（相册截图），拷贝进私有目录并保存路径 */
+    fun importCardImage(card: CardEntity, uri: Uri) {
+        viewModelScope.launch {
+            try {
+                val app = getApplication<Application>()
+                val dir = app.filesDir.resolve("cards")
+                dir.mkdirs()
+                val ext = uri.lastPathSegment?.substringAfterLast('.', "")
+                    ?.takeIf { it.isNotBlank() && it.length <= 5 } ?: "jpg"
+                val target = dir.resolve("card_${card.cardId}_${System.currentTimeMillis()}.$ext")
+                val input = app.contentResolver.openInputStream(uri)
+                    ?: throw IllegalStateException("无法读取所选图片")
+                input.use { src -> target.outputStream().use { dst -> src.copyTo(dst) } }
+                db.cardDao().update(card.copy(imagePath = target.absolutePath))
+                _toast.value = "已为「${card.name}」设置卡面"
+            } catch (e: Exception) {
+                _toast.value = "卡面设置失败：${e.message}"
+            }
+        }
+    }
+
+    /** 恢复卡片默认占位卡面 */
+    fun resetCardImage(card: CardEntity) {
+        viewModelScope.launch {
+            db.cardDao().update(
+                card.copy(imagePath = CardCatalog.placeholderImage(card.cardId, card.rarity))
+            )
+            _toast.value = "已恢复「${card.name}」的默认卡面"
+        }
     }
 
     fun clearToast() {

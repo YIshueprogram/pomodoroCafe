@@ -1,9 +1,9 @@
 package com.pomodoro.cafe.data
 
 /**
- * 内置卡池定义。
- * 占位图先使用 assets/cards/ 下的占位图（按稀有度区分颜色），
- * 后续你只需把二次元卡图截图，替换到对应 assets/cards/ 路径即可。
+ * 内置卡池：对应现实中已登场的热门动漫 / 二次元游戏角色。
+ * 卡图默认使用按稀有度区分的占位卡面，可在「卡牌仓库」点任意已获得的卡，
+ * 从相册选择该角色的截图替换，替换后的图片保存在应用私有目录，离线可用。
  */
 object CardCatalog {
 
@@ -39,40 +39,56 @@ object CardCatalog {
         }
     }
 
-    /** 占位图路径（assets 相对路径），替换成你的二次元截图即可 */
+    /** 默认占位卡面路径（assets 相对路径）；以 "cards/" 开头表示尚未导入自定义卡图 */
     fun placeholderImage(cardId: Int, rarity: Int): String {
         return "cards/placeholder_${Rarity.label(rarity).lowercase()}.png"
     }
 
-    /** 内置卡池（示例 24 张），占位名称，可自行修改 */
+    /** 判断是否为未导入自定义卡图的默认路径 */
+    fun isDefaultImage(path: String): Boolean = path.startsWith("cards/")
+
+    /** 角色所属作品（供卡面展示） */
+    private val SERIES: Map<Int, String> = mapOf(
+        1 to "咒术回战", 2 to "原神",
+        3 to "鬼灭之刃", 4 to "原神", 5 to "进击的巨人", 6 to "崩坏：星穹铁道",
+        7 to "鬼灭之刃", 8 to "鬼灭之刃", 9 to "咒术回战", 10 to "咒术回战",
+        11 to "原神", 12 to "原神", 13 to "崩坏：星穹铁道", 14 to "崩坏：星穹铁道",
+        15 to "鬼灭之刃", 16 to "鬼灭之刃", 17 to "咒术回战", 18 to "咒术回战",
+        19 to "原神", 20 to "原神", 21 to "原神",
+        22 to "崩坏：星穹铁道", 23 to "崩坏：星穹铁道", 24 to "崩坏：星穹铁道",
+    )
+
+    fun seriesOf(cardId: Int): String = SERIES[cardId] ?: ""
+
+    /** 内置卡池（24 张真实角色，SSR×2 / SR×4 / R×8 / N×10） */
     val CARD_POOL: List<CardEntity> = listOf(
         // SSR x2
-        CardEntity(1, "传说·晨曦女神", Rarity.SSR, "cards/placeholder_ssr.png"),
-        CardEntity(2, "传说·星穹魔女", Rarity.SSR, "cards/placeholder_ssr.png"),
+        CardEntity(1, "五条悟", Rarity.SSR, placeholderImage(1, Rarity.SSR)),
+        CardEntity(2, "雷电将军", Rarity.SSR, placeholderImage(2, Rarity.SSR)),
         // SR x4
-        CardEntity(3, "剑姬·风花", Rarity.SR, "cards/placeholder_sr.png"),
-        CardEntity(4, "魔导·霜语", Rarity.SR, "cards/placeholder_sr.png"),
-        CardEntity(5, "歌姬·月华", Rarity.SR, "cards/placeholder_sr.png"),
-        CardEntity(6, "游侠·疾风", Rarity.SR, "cards/placeholder_sr.png"),
+        CardEntity(3, "灶门炭治郎", Rarity.SR, placeholderImage(3, Rarity.SR)),
+        CardEntity(4, "胡桃", Rarity.SR, placeholderImage(4, Rarity.SR)),
+        CardEntity(5, "艾伦·耶格尔", Rarity.SR, placeholderImage(5, Rarity.SR)),
+        CardEntity(6, "流萤", Rarity.SR, placeholderImage(6, Rarity.SR)),
         // R x8
-        CardEntity(7, "骑士·晨曦", Rarity.R, "cards/placeholder_r.png"),
-        CardEntity(8, "药师·青柠", Rarity.R, "cards/placeholder_r.png"),
-        CardEntity(9, "忍者·影", Rarity.R, "cards/placeholder_r.png"),
-        CardEntity(10, "学者·墨", Rarity.R, "cards/placeholder_r.png"),
-        CardEntity(11, "猎手·鹰眼", Rarity.R, "cards/placeholder_r.png"),
-        CardEntity(12, "占卜师·星", Rarity.R, "cards/placeholder_r.png"),
-        CardEntity(13, "铁匠·锤", Rarity.R, "cards/placeholder_r.png"),
-        CardEntity(14, "舞者·羽", Rarity.R, "cards/placeholder_r.png"),
+        CardEntity(7, "灶门祢豆子", Rarity.R, placeholderImage(7, Rarity.R)),
+        CardEntity(8, "我妻善逸", Rarity.R, placeholderImage(8, Rarity.R)),
+        CardEntity(9, "虎杖悠仁", Rarity.R, placeholderImage(9, Rarity.R)),
+        CardEntity(10, "伏黑惠", Rarity.R, placeholderImage(10, Rarity.R)),
+        CardEntity(11, "甘雨", Rarity.R, placeholderImage(11, Rarity.R)),
+        CardEntity(12, "钟离", Rarity.R, placeholderImage(12, Rarity.R)),
+        CardEntity(13, "三月七", Rarity.R, placeholderImage(13, Rarity.R)),
+        CardEntity(14, "丹恒", Rarity.R, placeholderImage(14, Rarity.R)),
         // N x10
-        CardEntity(15, "学徒·小豆", Rarity.N, "cards/placeholder_n.png"),
-        CardEntity(16, "厨师·小勺", Rarity.N, "cards/placeholder_n.png"),
-        CardEntity(17, "园丁·小芽", Rarity.N, "cards/placeholder_n.png"),
-        CardEntity(18, "邮差·小鸽", Rarity.N, "cards/placeholder_n.png"),
-        CardEntity(19, "渔夫·小舟", Rarity.N, "cards/placeholder_n.png"),
-        CardEntity(20, "牧童·小笛", Rarity.N, "cards/placeholder_n.png"),
-        CardEntity(21, "商人·小秤", Rarity.N, "cards/placeholder_n.png"),
-        CardEntity(22, "画师·小笔", Rarity.N, "cards/placeholder_n.png"),
-        CardEntity(23, "乐师·小琴", Rarity.N, "cards/placeholder_n.png"),
-        CardEntity(24, "旅人·小伞", Rarity.N, "cards/placeholder_n.png"),
+        CardEntity(15, "嘴平伊之助", Rarity.N, placeholderImage(15, Rarity.N)),
+        CardEntity(16, "栗花落香奈乎", Rarity.N, placeholderImage(16, Rarity.N)),
+        CardEntity(17, "钉崎野蔷薇", Rarity.N, placeholderImage(17, Rarity.N)),
+        CardEntity(18, "禅院真希", Rarity.N, placeholderImage(18, Rarity.N)),
+        CardEntity(19, "派蒙", Rarity.N, placeholderImage(19, Rarity.N)),
+        CardEntity(20, "香菱", Rarity.N, placeholderImage(20, Rarity.N)),
+        CardEntity(21, "行秋", Rarity.N, placeholderImage(21, Rarity.N)),
+        CardEntity(22, "姬子", Rarity.N, placeholderImage(22, Rarity.N)),
+        CardEntity(23, "瓦尔特·杨", Rarity.N, placeholderImage(23, Rarity.N)),
+        CardEntity(24, "黑塔", Rarity.N, placeholderImage(24, Rarity.N)),
     )
 }

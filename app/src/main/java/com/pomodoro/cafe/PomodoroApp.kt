@@ -75,8 +75,27 @@ class PomodoroApp : Application() {
         if (database.playerDao().getPlayer().first() == null) {
             database.playerDao().insert(PlayerEntity())
         }
-        if (database.cardDao().totalCount() == 0) {
+        // 按 cardId 与最新卡池对齐：更新角色名/稀有度/默认卡面，
+        // 但保留已抽到状态、获得时间，以及用户从相册导入的自定义卡图。
+        val existing = database.cardDao().getAllOnce()
+        if (existing.isEmpty()) {
             database.cardDao().insertAll(CardCatalog.CARD_POOL)
+            return
+        }
+        val byId = existing.associateBy { it.cardId }
+        for (def in CardCatalog.CARD_POOL) {
+            val cur = byId[def.cardId]
+            if (cur == null) {
+                database.cardDao().insertAll(listOf(def))
+            } else {
+                val keepCustomImage = !CardCatalog.isDefaultImage(cur.imagePath)
+                val newImage = if (keepCustomImage) cur.imagePath else def.imagePath
+                if (cur.name != def.name || cur.rarity != def.rarity || cur.imagePath != newImage) {
+                    database.cardDao().update(
+                        cur.copy(name = def.name, rarity = def.rarity, imagePath = newImage)
+                    )
+                }
+            }
         }
     }
 

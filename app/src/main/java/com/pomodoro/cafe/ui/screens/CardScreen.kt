@@ -1,7 +1,10 @@
 package com.pomodoro.cafe.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,15 +19,19 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -35,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import com.pomodoro.cafe.data.CardCatalog
 import com.pomodoro.cafe.data.CardEntity
 import com.pomodoro.cafe.ui.MainViewModel
+import com.pomodoro.cafe.ui.components.CardArtwork
 import com.pomodoro.cafe.ui.theme.CreamBg
 import com.pomodoro.cafe.ui.theme.TextSecondary
 
@@ -47,6 +55,18 @@ fun CardScreen(viewModel: MainViewModel) {
     val obtainedCount = progress.first
     val totalCount = progress.second
 
+    // 当前正在设置卡面的卡片
+    var editingCard by remember { mutableStateOf<CardEntity?>(null) }
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val target = editingCard
+        if (uri != null && target != null) {
+            viewModel.importCardImage(target, uri)
+        }
+        editingCard = null
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -57,6 +77,12 @@ fun CardScreen(viewModel: MainViewModel) {
             "卡牌仓库",
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.padding(top = 16.dp)
+        )
+        Text(
+            "点已抽到的卡，可从相册选该角色截图替换卡面",
+            style = MaterialTheme.typography.labelMedium,
+            color = TextSecondary,
+            modifier = Modifier.padding(top = 2.dp)
         )
 
         // 收集进度
@@ -123,44 +149,61 @@ fun CardScreen(viewModel: MainViewModel) {
             modifier = Modifier.fillMaxSize()
         ) {
             items(cards, key = { it.cardId }) { card ->
-                CardItem(card)
+                CardItem(
+                    card = card,
+                    onClick = {
+                        if (card.obtained) editingCard = card
+                    }
+                )
             }
         }
+    }
+
+    // 卡面设置弹窗
+    editingCard?.let { card ->
+        CardImageDialog(
+            card = card,
+            onPickImage = { imagePicker.launch(arrayOf("image/*")) },
+            onReset = {
+                viewModel.resetCardImage(card)
+                editingCard = null
+            },
+            onDismiss = { editingCard = null }
+        )
     }
 }
 
 @Composable
-private fun CardItem(card: CardEntity) {
+private fun CardItem(card: CardEntity, onClick: () -> Unit) {
     val rarityColor = Color(CardCatalog.Rarity.color(card.rarity))
+    val series = CardCatalog.seriesOf(card.cardId)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
             .background(if (card.obtained) Color.White else Color(0xFFEEEAE3))
+            .clickable(onClick = onClick)
             .padding(8.dp)
             .animateContentSize()
     ) {
-        // 卡面（占位图）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(3f / 4f)
-                .clip(RoundedCornerShape(8.dp))
-                .background(
-                    if (card.obtained) rarityColor
-                    else Color(0xFFC9C4BC)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            if (card.obtained) {
-                Text(
-                    card.name.take(4),
-                    color = Color.White,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            } else {
+        // 卡面
+        if (card.obtained) {
+            CardArtwork(
+                card = card,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(3f / 4f)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(3f / 4f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFFC9C4BC)),
+                contentAlignment = Alignment.Center
+            ) {
                 Text(
                     "?",
                     color = Color(0xFF9A938A),
@@ -179,10 +222,67 @@ private fun CardItem(card: CardEntity) {
             maxLines = 1
         )
         Text(
-            CardCatalog.Rarity.label(card.rarity),
+            if (card.obtained && series.isNotBlank()) "$series · ${CardCatalog.Rarity.label(card.rarity)}"
+            else CardCatalog.Rarity.label(card.rarity),
             fontSize = 9.sp,
             color = rarityColor,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
     }
+}
+
+@Composable
+private fun CardImageDialog(
+    card: CardEntity,
+    onPickImage: () -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("设置「${card.name}」的卡面", fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                CardArtwork(
+                    card = card,
+                    modifier = Modifier
+                        .fillMaxWidth(0.6f)
+                        .aspectRatio(3f / 4f)
+                )
+                Spacer(Modifier.height(10.dp))
+                val series = CardCatalog.seriesOf(card.cardId)
+                Text(
+                    if (series.isNotBlank()) "$series · ${CardCatalog.Rarity.label(card.rarity)}"
+                    else CardCatalog.Rarity.label(card.rarity),
+                    color = Color(CardCatalog.Rarity.color(card.rarity)),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "提前截好该角色的图片，从相册选择后即为这张卡换上卡面",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onPickImage) { Text("从相册选择截图") }
+        },
+        dismissButton = {
+            Row {
+                if (!CardCatalog.isDefaultImage(card.imagePath)) {
+                    TextButton(onClick = onReset) { Text("恢复默认") }
+                }
+                TextButton(onClick = onDismiss) { Text("关闭") }
+            }
+        }
+    )
 }

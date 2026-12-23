@@ -12,6 +12,9 @@ interface CardDao {
     @Query("SELECT * FROM cards ORDER BY rarity DESC, cardId ASC")
     fun getAll(): Flow<List<CardEntity>>
 
+    @Query("SELECT * FROM cards")
+    suspend fun getAllOnce(): List<CardEntity>
+
     @Query("SELECT * FROM cards WHERE obtained = 1 ORDER BY obtainedAt DESC")
     fun getObtained(): Flow<List<CardEntity>>
 
