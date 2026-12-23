@@ -205,6 +205,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 修改已有日记（保留原 id 与创建时间，随时补写内容/改心情） */
+    fun updateDiary(diary: DiaryEntity, title: String, content: String, mood: Int) {
+        if (title.isBlank() && content.isBlank()) return
+        viewModelScope.launch {
+            db.diaryDao().update(
+                diary.copy(title = title.trim(), content = content, mood = mood)
+            )
+        }
+    }
+
     fun deleteDiary(diary: DiaryEntity) {
         viewModelScope.launch {
             db.diaryDao().delete(diary)
@@ -216,6 +226,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (title.isBlank()) return
         viewModelScope.launch {
             db.scheduleDao().insert(ScheduleEntity(title = title.trim(), note = note, startTime = startTime))
+        }
+    }
+
+    /** 修改已有日程（保留原 id 与创建时间，可改标题/备注/时间） */
+    fun updateSchedule(schedule: ScheduleEntity, title: String, note: String, startTime: Long) {
+        if (title.isBlank()) return
+        viewModelScope.launch {
+            db.scheduleDao().update(
+                schedule.copy(title = title.trim(), note = note, startTime = startTime)
+            )
         }
     }
 

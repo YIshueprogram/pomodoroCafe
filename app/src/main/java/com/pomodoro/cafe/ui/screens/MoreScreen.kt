@@ -1,5 +1,7 @@
 package com.pomodoro.cafe.ui.screens
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,11 +18,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +32,8 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Tab
@@ -37,16 +43,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.pomodoro.cafe.data.DiaryEntity
+import com.pomodoro.cafe.data.ScheduleEntity
 import com.pomodoro.cafe.ui.MainViewModel
 import com.pomodoro.cafe.ui.theme.CreamBg
 import com.pomodoro.cafe.ui.theme.TextSecondary
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -92,6 +104,7 @@ fun MoreScreen(viewModel: MainViewModel) {
 private fun DiaryTab(viewModel: MainViewModel) {
     val diaries by viewModel.diaries.collectAsState()
     val fmt = SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA)
+    var editingId by remember { mutableStateOf<Long?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -106,41 +119,67 @@ private fun DiaryTab(viewModel: MainViewModel) {
             }
         }
         items(diaries, key = { it.id }) { diary ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            diary.title.ifBlank { "无标题" },
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        IconButton(onClick = { viewModel.deleteDiary(diary) }) {
-                            Icon(
-                                Icons.Filled.Delete,
-                                contentDescription = "删除",
-                                tint = TextSecondary
+            if (editingId == diary.id) {
+                DiaryForm(
+                    header = "编辑日记",
+                    initialTitle = diary.title,
+                    initialContent = diary.content,
+                    initialMood = diary.mood,
+                    submitLabel = "保存修改",
+                    showCancel = true,
+                    onSubmit = { title, content, mood ->
+                        viewModel.updateDiary(diary, title, content, mood)
+                        editingId = null
+                    },
+                    onCancel = { editingId = null }
+                )
+            } else {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { editingId = diary.id },
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(modifier = Modifier.padding(16.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                diary.title.ifBlank { "无标题" },
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
                             )
+                            IconButton(onClick = { editingId = diary.id }) {
+                                Icon(
+                                    Icons.Filled.Edit,
+                                    contentDescription = "编辑",
+                                    tint = TextSecondary
+                                )
+                            }
+                            IconButton(onClick = { viewModel.deleteDiary(diary) }) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = "删除",
+                                    tint = TextSecondary
+                                )
+                            }
                         }
+                        Text(
+                            "心情 " + "★".repeat(diary.mood),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(diary.content, style = MaterialTheme.typography.bodyMedium)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            fmt.format(Date(diary.createdAt)),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = TextSecondary
+                        )
                     }
-                    Text(
-                        "心情 " + "★".repeat(diary.mood),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(diary.content, style = MaterialTheme.typography.bodyMedium)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        fmt.format(Date(diary.createdAt)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary
-                    )
                 }
             }
         }
@@ -149,18 +188,39 @@ private fun DiaryTab(viewModel: MainViewModel) {
 
 @Composable
 private fun DiaryComposer(viewModel: MainViewModel) {
-    var title by remember { androidx.compose.runtime.mutableStateOf("") }
-    var content by remember { androidx.compose.runtime.mutableStateOf("") }
-    var mood by remember { androidx.compose.runtime.mutableIntStateOf(3) }
+    DiaryForm(
+        header = "写日记",
+        submitLabel = "保存",
+        onSubmit = { title, content, mood ->
+            viewModel.addDiary(title, content, mood)
+        }
+    )
+}
+
+/** 日记新增 / 编辑共用表单 */
+@Composable
+private fun DiaryForm(
+    header: String,
+    initialTitle: String = "",
+    initialContent: String = "",
+    initialMood: Int = 3,
+    submitLabel: String,
+    showCancel: Boolean = false,
+    onSubmit: (String, String, Int) -> Unit,
+    onCancel: () -> Unit = {}
+) {
+    var title by remember { mutableStateOf(initialTitle) }
+    var content by remember { mutableStateOf(initialContent) }
+    var mood by remember { mutableIntStateOf(initialMood) }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("写日记", style = MaterialTheme.typography.titleMedium)
+            Text(header, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.OutlinedTextField(
+            OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
                 placeholder = { Text("标题") },
@@ -168,7 +228,7 @@ private fun DiaryComposer(viewModel: MainViewModel) {
                 singleLine = true
             )
             Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.OutlinedTextField(
+            OutlinedTextField(
                 value = content,
                 onValueChange = { content = it },
                 placeholder = { Text("今天发生了什么…") },
@@ -193,14 +253,23 @@ private fun DiaryComposer(viewModel: MainViewModel) {
                         )
                     }
                 }
-                androidx.compose.material3.Button(
-                    onClick = {
-                        viewModel.addDiary(title, content, mood)
-                        title = ""
-                        content = ""
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (showCancel) {
+                        OutlinedButton(onClick = onCancel) { Text("取消") }
+                        Spacer(Modifier.size(8.dp))
                     }
-                ) {
-                    Text("保存")
+                    Button(
+                        onClick = {
+                            if (title.isBlank() && content.isBlank()) return@Button
+                            onSubmit(title, content, mood)
+                            if (!showCancel) {
+                                title = ""
+                                content = ""
+                            }
+                        }
+                    ) {
+                        Text(submitLabel)
+                    }
                 }
             }
         }
@@ -212,6 +281,7 @@ private fun DiaryComposer(viewModel: MainViewModel) {
 private fun ScheduleTab(viewModel: MainViewModel) {
     val schedules by viewModel.schedules.collectAsState()
     val fmt = SimpleDateFormat("MM月dd日 HH:mm", Locale.CHINA)
+    var editingId by remember { mutableStateOf<Long?>(null) }
 
     LazyColumn(
         modifier = Modifier
@@ -224,29 +294,50 @@ private fun ScheduleTab(viewModel: MainViewModel) {
             item { Text("暂无日程安排", color = TextSecondary) }
         }
         items(schedules, key = { it.id }) { s ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Row(
+            if (editingId == s.id) {
+                ScheduleForm(
+                    header = "编辑日程",
+                    initialTitle = s.title,
+                    initialNote = s.note,
+                    initialStartTime = s.startTime,
+                    submitLabel = "保存修改",
+                    showCancel = true,
+                    onSubmit = { title, note, startTime ->
+                        viewModel.updateSchedule(s, title, note, startTime)
+                        editingId = null
+                    },
+                    onCancel = { editingId = null }
+                )
+            } else {
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .clickable { editingId = s.id },
+                    shape = RoundedCornerShape(16.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(s.title, style = MaterialTheme.typography.titleMedium)
-                        if (s.note.isNotBlank()) {
-                            Text(s.note, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.title, style = MaterialTheme.typography.titleMedium)
+                            if (s.note.isNotBlank()) {
+                                Text(s.note, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Text(
+                                fmt.format(Date(s.startTime)),
+                                color = MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
-                    }
-                    Text(
-                        fmt.format(Date(s.startTime)),
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelMedium
-                    )
-                    IconButton(onClick = { viewModel.deleteSchedule(s) }) {
-                        Icon(Icons.Filled.Delete, contentDescription = "删除", tint = TextSecondary)
+                        IconButton(onClick = { editingId = s.id }) {
+                            Icon(Icons.Filled.Edit, contentDescription = "编辑", tint = TextSecondary)
+                        }
+                        IconButton(onClick = { viewModel.deleteSchedule(s) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "删除", tint = TextSecondary)
+                        }
                     }
                 }
             }
@@ -256,17 +347,41 @@ private fun ScheduleTab(viewModel: MainViewModel) {
 
 @Composable
 private fun ScheduleComposer(viewModel: MainViewModel) {
-    var title by remember { androidx.compose.runtime.mutableStateOf("") }
-    var note by remember { androidx.compose.runtime.mutableStateOf("") }
+    ScheduleForm(
+        header = "添加日程",
+        submitLabel = "添加",
+        onSubmit = { title, note, startTime ->
+            viewModel.addSchedule(title, note, startTime)
+        }
+    )
+}
+
+/** 日程新增 / 编辑共用表单 */
+@Composable
+private fun ScheduleForm(
+    header: String,
+    initialTitle: String = "",
+    initialNote: String = "",
+    initialStartTime: Long = System.currentTimeMillis(),
+    submitLabel: String,
+    showCancel: Boolean = false,
+    onSubmit: (String, String, Long) -> Unit,
+    onCancel: () -> Unit = {}
+) {
+    val context = LocalContext.current
+    var title by remember { mutableStateOf(initialTitle) }
+    var note by remember { mutableStateOf(initialNote) }
+    var startTime by remember { mutableLongStateOf(initialStartTime) }
+    val fmt = SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("添加日程", style = MaterialTheme.typography.titleMedium)
+            Text(header, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.OutlinedTextField(
+            OutlinedTextField(
                 value = title,
                 onValueChange = { title = it },
                 placeholder = { Text("日程标题") },
@@ -274,7 +389,7 @@ private fun ScheduleComposer(viewModel: MainViewModel) {
                 singleLine = true
             )
             Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.OutlinedTextField(
+            OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
                 placeholder = { Text("备注（可选）") },
@@ -282,14 +397,54 @@ private fun ScheduleComposer(viewModel: MainViewModel) {
                 singleLine = true
             )
             Spacer(Modifier.height(8.dp))
-            androidx.compose.material3.Button(
-                onClick = {
-                    viewModel.addSchedule(title, note, System.currentTimeMillis())
-                    title = ""
-                    note = ""
+            Text(
+                "时间：${fmt.format(Date(startTime))}（点击修改）",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.clickable {
+                    val cal = Calendar.getInstance().apply { timeInMillis = startTime }
+                    DatePickerDialog(
+                        context,
+                        { _, year, month, day ->
+                            cal.set(Calendar.YEAR, year)
+                            cal.set(Calendar.MONTH, month)
+                            cal.set(Calendar.DAY_OF_MONTH, day)
+                            TimePickerDialog(
+                                context,
+                                { _, hour, minute ->
+                                    cal.set(Calendar.HOUR_OF_DAY, hour)
+                                    cal.set(Calendar.MINUTE, minute)
+                                    startTime = cal.timeInMillis
+                                },
+                                cal.get(Calendar.HOUR_OF_DAY),
+                                cal.get(Calendar.MINUTE),
+                                false
+                            ).show()
+                        },
+                        cal.get(Calendar.YEAR),
+                        cal.get(Calendar.MONTH),
+                        cal.get(Calendar.DAY_OF_MONTH)
+                    ).show()
                 }
-            ) {
-                Text("添加")
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (showCancel) {
+                    OutlinedButton(onClick = onCancel) { Text("取消") }
+                }
+                Button(
+                    onClick = {
+                        if (title.isBlank()) return@Button
+                        onSubmit(title, note, startTime)
+                        if (!showCancel) {
+                            title = ""
+                            note = ""
+                            startTime = System.currentTimeMillis()
+                        }
+                    }
+                ) {
+                    Text(submitLabel)
+                }
             }
         }
     }
