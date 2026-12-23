@@ -6,7 +6,7 @@ package com.pomodoro.cafe.data
  * 卡图默认使用按稀有度区分的占位卡面，可在「卡牌仓库」点任意已获得的卡，
  * 从相册选择该角色的截图替换，替换后的图片保存在应用私有目录，离线可用。
  *
- * 注意：cardId 1~24 与旧版保持一致，新增角色从 25 起顺延，保证已有抽卡进度与自定义卡图不丢失。
+ * 注意：cardId 1~146 与旧版保持一致，新增角色从 147 起顺延，保证已有抽卡进度与自定义卡图不丢失。
  */
 object CardCatalog {
 
@@ -219,6 +219,230 @@ object CardCatalog {
         Def(144, "莫德雷德", Rarity.N, "Fate"),
         Def(145, "贞德·Alter", Rarity.N, "Fate"),
         Def(146, "安哥拉曼纽", Rarity.N, "Fate"),
+
+        // ===== 超时空辉夜姬!（147~158）=====
+        Def(147, "辉夜", Rarity.SSR, "超时空辉夜姬!"),
+        Def(148, "酒寄彩叶", Rarity.SR, "超时空辉夜姬!"),
+        Def(149, "月见八千代", Rarity.SR, "超时空辉夜姬!"),
+        Def(150, "帝彰", Rarity.SR, "超时空辉夜姬!"),
+        Def(151, "驹泽雷", Rarity.R, "超时空辉夜姬!"),
+        Def(152, "驹泽乃依", Rarity.R, "超时空辉夜姬!"),
+        Def(153, "绫䌷芦花", Rarity.R, "超时空辉夜姬!"),
+        Def(154, "谏山真实", Rarity.R, "超时空辉夜姬!"),
+        Def(155, "不死", Rarity.R, "超时空辉夜姬!"),
+        Def(156, "忠犬宅公", Rarity.N, "超时空辉夜姬!"),
+        Def(157, "乙事照琴", Rarity.N, "超时空辉夜姬!"),
+        Def(158, "犬狗狗", Rarity.N, "超时空辉夜姬!"),
+
+        // ===== 孤独摇滚!（159~171）=====
+        Def(159, "后藤一里", Rarity.SSR, "孤独摇滚!"),
+        Def(160, "伊地知虹夏", Rarity.SR, "孤独摇滚!"),
+        Def(161, "山田凉", Rarity.SR, "孤独摇滚!"),
+        Def(162, "喜多郁代", Rarity.SR, "孤独摇滚!"),
+        Def(163, "伊地知星歌", Rarity.R, "孤独摇滚!"),
+        Def(164, "PA小姐", Rarity.R, "孤独摇滚!"),
+        Def(165, "广井菊里", Rarity.R, "孤独摇滚!"),
+        Def(166, "清水伊莱莎", Rarity.N, "孤独摇滚!"),
+        Def(167, "岩下志麻", Rarity.N, "孤独摇滚!"),
+        Def(168, "大槻悠悠子", Rarity.N, "孤独摇滚!"),
+        Def(169, "后藤二里", Rarity.N, "孤独摇滚!"),
+        Def(170, "后藤直树", Rarity.N, "孤独摇滚!"),
+        Def(171, "后藤美智代", Rarity.N, "孤独摇滚!"),
+
+        // ===== Re:从零开始的异世界生活（172~185）=====
+        Def(172, "菜月昴", Rarity.SSR, "Re:从零开始的异世界生活"),
+        Def(173, "爱蜜莉雅", Rarity.SSR, "Re:从零开始的异世界生活"),
+        Def(174, "雷姆", Rarity.SSR, "Re:从零开始的异世界生活"),
+        Def(175, "拉姆", Rarity.SR, "Re:从零开始的异世界生活"),
+        Def(176, "碧翠丝", Rarity.SR, "Re:从零开始的异世界生活"),
+        Def(177, "艾姬多娜", Rarity.SR, "Re:从零开始的异世界生活"),
+        Def(178, "莱茵哈鲁特", Rarity.SR, "Re:从零开始的异世界生活"),
+        Def(179, "帕克", Rarity.R, "Re:从零开始的异世界生活"),
+        Def(180, "罗兹瓦尔", Rarity.R, "Re:从零开始的异世界生活"),
+        Def(181, "加菲尔", Rarity.R, "Re:从零开始的异世界生活"),
+        Def(182, "奥托", Rarity.R, "Re:从零开始的异世界生活"),
+        Def(183, "菲鲁特", Rarity.R, "Re:从零开始的异世界生活"),
+        Def(184, "库珥修", Rarity.R, "Re:从零开始的异世界生活"),
+        Def(185, "由里乌斯", Rarity.R, "Re:从零开始的异世界生活"),
+
+        // ===== 咒术回战 死灭回游补充（186~197）=====
+        Def(186, "两面宿傩", Rarity.SSR, "咒术回战"),
+        Def(187, "乙骨忧太", Rarity.SSR, "咒术回战"),
+        Def(188, "秤金次", Rarity.SR, "咒术回战"),
+        Def(189, "狗卷棘", Rarity.SR, "咒术回战"),
+        Def(190, "东堂葵", Rarity.SR, "咒术回战"),
+        Def(191, "夏油杰", Rarity.SR, "咒术回战"),
+        Def(192, "鹿紫云一", Rarity.SR, "咒术回战"),
+        Def(193, "胖达", Rarity.R, "咒术回战"),
+        Def(194, "日车宽见", Rarity.R, "咒术回战"),
+        Def(195, "来栖华", Rarity.R, "咒术回战"),
+        Def(196, "冥冥", Rarity.R, "咒术回战"),
+        Def(197, "七海建人", Rarity.R, "咒术回战"),
+
+        // ===== 葬送的芙莉莲（198~209）=====
+        Def(198, "芙莉莲", Rarity.SSR, "葬送的芙莉莲"),
+        Def(199, "辛美尔", Rarity.SSR, "葬送的芙莉莲"),
+        Def(200, "菲伦", Rarity.SR, "葬送的芙莉莲"),
+        Def(201, "休塔尔克", Rarity.SR, "葬送的芙莉莲"),
+        Def(202, "伏拉梅", Rarity.SR, "葬送的芙莉莲"),
+        Def(203, "赛丽艾", Rarity.SR, "葬送的芙莉莲"),
+        Def(204, "海塔", Rarity.R, "葬送的芙莉莲"),
+        Def(205, "艾泽", Rarity.R, "葬送的芙莉莲"),
+        Def(206, "赞因", Rarity.R, "葬送的芙莉莲"),
+        Def(207, "阿乌拉", Rarity.R, "葬送的芙莉莲"),
+        Def(208, "克拉夫特", Rarity.N, "葬送的芙莉莲"),
+        Def(209, "莉涅尔", Rarity.N, "葬送的芙莉莲"),
+
+        // ===== 【我推的孩子】（210~218）=====
+        Def(210, "星野爱", Rarity.SSR, "我推的孩子"),
+        Def(211, "星野阿库亚", Rarity.SR, "我推的孩子"),
+        Def(212, "星野露比", Rarity.SR, "我推的孩子"),
+        Def(213, "有马加奈", Rarity.SR, "我推的孩子"),
+        Def(214, "MEM啾", Rarity.SR, "我推的孩子"),
+        Def(215, "黑川茜", Rarity.SR, "我推的孩子"),
+        Def(216, "姬川大辉", Rarity.R, "我推的孩子"),
+        Def(217, "鹫见夕雪", Rarity.R, "我推的孩子"),
+        Def(218, "齐藤京子", Rarity.N, "我推的孩子"),
+
+        // ===== BLEACH 千年血战篇（219~230）=====
+        Def(219, "黑崎一护", Rarity.SSR, "BLEACH 千年血战篇"),
+        Def(220, "蓝染惣右介", Rarity.SSR, "BLEACH 千年血战篇"),
+        Def(221, "友哈巴赫", Rarity.SSR, "BLEACH 千年血战篇"),
+        Def(222, "朽木白哉", Rarity.SR, "BLEACH 千年血战篇"),
+        Def(223, "朽木露琪亚", Rarity.SR, "BLEACH 千年血战篇"),
+        Def(224, "山本元柳斋重国", Rarity.SR, "BLEACH 千年血战篇"),
+        Def(225, "石田雨龙", Rarity.SR, "BLEACH 千年血战篇"),
+        Def(226, "阿散井恋次", Rarity.R, "BLEACH 千年血战篇"),
+        Def(227, "井上织姬", Rarity.R, "BLEACH 千年血战篇"),
+        Def(228, "茶渡泰虎", Rarity.R, "BLEACH 千年血战篇"),
+        Def(229, "涅茧利", Rarity.R, "BLEACH 千年血战篇"),
+        Def(230, "碎蜂", Rarity.R, "BLEACH 千年血战篇"),
+
+        // ===== JoJo 的奇妙冒险：飙马野郎（231~243）=====
+        Def(231, "乔尼·乔斯达", Rarity.SSR, "JoJo 飙马野郎"),
+        Def(232, "杰洛·齐贝林", Rarity.SSR, "JoJo 飙马野郎"),
+        Def(233, "法尼·瓦伦泰", Rarity.SSR, "JoJo 飙马野郎"),
+        Def(234, "迪亚哥·布兰度", Rarity.SR, "JoJo 飙马野郎"),
+        Def(235, "露西·史提尔", Rarity.SR, "JoJo 飙马野郎"),
+        Def(236, "史蒂芬·史提尔", Rarity.R, "JoJo 飙马野郎"),
+        Def(237, "赫特·潘兹", Rarity.R, "JoJo 飙马野郎"),
+        Def(238, "曼登·提姆", Rarity.R, "JoJo 飙马野郎"),
+        Def(239, "波克洛克", Rarity.R, "JoJo 飙马野郎"),
+        Def(240, "音人", Rarity.N, "JoJo 飙马野郎"),
+        Def(241, "林果·罗德艾根", Rarity.N, "JoJo 飙马野郎"),
+        Def(242, "威卡毕博", Rarity.N, "JoJo 飙马野郎"),
+        Def(243, "布拉克摩亚", Rarity.N, "JoJo 飙马野郎"),
+
+        // ===== 无职转生（244~251）=====
+        Def(244, "鲁迪乌斯", Rarity.SSR, "无职转生"),
+        Def(245, "艾莉丝", Rarity.SR, "无职转生"),
+        Def(246, "希露菲", Rarity.SR, "无职转生"),
+        Def(247, "洛琪希", Rarity.SR, "无职转生"),
+        Def(248, "扎诺巴", Rarity.R, "无职转生"),
+        Def(249, "莉莉娅", Rarity.N, "无职转生"),
+        Def(250, "夏珞特", Rarity.N, "无职转生"),
+        Def(251, "菲茨", Rarity.N, "无职转生"),
+
+        // ===== 地狱乐（252~263）=====
+        Def(252, "画眉丸", Rarity.SSR, "地狱乐"),
+        Def(253, "山田浅卫门佐切", Rarity.SR, "地狱乐"),
+        Def(254, "亚左吊兵卫", Rarity.R, "地狱乐"),
+        Def(255, "山田浅卫门桐马", Rarity.R, "地狱乐"),
+        Def(256, "杠", Rarity.R, "地狱乐"),
+        Def(257, "民谷岩铁斋", Rarity.R, "地狱乐"),
+        Def(258, "山田浅卫门付知", Rarity.N, "地狱乐"),
+        Def(259, "山田浅卫门士远", Rarity.N, "地狱乐"),
+        Def(260, "山田浅卫门典坐", Rarity.N, "地狱乐"),
+        Def(261, "濡亥", Rarity.N, "地狱乐"),
+        Def(262, "梅", Rarity.N, "地狱乐"),
+        Def(263, "结", Rarity.N, "地狱乐"),
+
+        // ===== 药屋少女的呢喃（264~276）=====
+        Def(264, "猫猫", Rarity.SSR, "药屋少女的呢喃"),
+        Def(265, "壬氏", Rarity.SR, "药屋少女的呢喃"),
+        Def(266, "高顺", Rarity.R, "药屋少女的呢喃"),
+        Def(267, "玉叶妃", Rarity.R, "药屋少女的呢喃"),
+        Def(268, "梨花妃", Rarity.R, "药屋少女的呢喃"),
+        Def(269, "里树妃", Rarity.R, "药屋少女的呢喃"),
+        Def(270, "阿多妃", Rarity.R, "药屋少女的呢喃"),
+        Def(271, "梅梅", Rarity.N, "药屋少女的呢喃"),
+        Def(272, "小兰", Rarity.N, "药屋少女的呢喃"),
+        Def(273, "马闪", Rarity.N, "药屋少女的呢喃"),
+        Def(274, "罗半", Rarity.N, "药屋少女的呢喃"),
+        Def(275, "李白", Rarity.N, "药屋少女的呢喃"),
+        Def(276, "陆孙", Rarity.N, "药屋少女的呢喃"),
+
+        // ===== 黑色五叶草（277~286）=====
+        Def(277, "阿斯塔", Rarity.SSR, "黑色五叶草"),
+        Def(278, "尤诺", Rarity.SR, "黑色五叶草"),
+        Def(279, "诺艾尔·希尔巴", Rarity.SR, "黑色五叶草"),
+        Def(280, "夜见·介大", Rarity.SR, "黑色五叶草"),
+        Def(281, "玛格纳·斯温格", Rarity.R, "黑色五叶草"),
+        Def(282, "芬拉尔·卢拉凯伊斯", Rarity.R, "黑色五叶草"),
+        Def(283, "夏洛特·罗兹莱", Rarity.R, "黑色五叶草"),
+        Def(284, "巴纳莎·艾诺泰卡", Rarity.N, "黑色五叶草"),
+        Def(285, "米莫萨·凡米里欧", Rarity.N, "黑色五叶草"),
+        Def(286, "拉克·波尔提亚", Rarity.N, "黑色五叶草"),
+
+        // ===== 青春之箱（287~291）=====
+        Def(287, "猪股大喜", Rarity.SR, "青春之箱"),
+        Def(288, "鹿野千夏", Rarity.SR, "青春之箱"),
+        Def(289, "蝶野雏", Rarity.R, "青春之箱"),
+        Def(290, "笠原匡", Rarity.N, "青春之箱"),
+        Def(291, "保科昴", Rarity.N, "青春之箱"),
+
+        // ===== 碧蓝之海（292~299）=====
+        Def(292, "北原伊织", Rarity.SR, "碧蓝之海"),
+        Def(293, "今村耕平", Rarity.R, "碧蓝之海"),
+        Def(294, "吉原爱菜", Rarity.R, "碧蓝之海"),
+        Def(295, "岛田千代", Rarity.R, "碧蓝之海"),
+        Def(296, "滨冈梓", Rarity.R, "碧蓝之海"),
+        Def(297, "野岛元", Rarity.N, "碧蓝之海"),
+        Def(298, "时田信治", Rarity.N, "碧蓝之海"),
+        Def(299, "寿龙次郎", Rarity.N, "碧蓝之海"),
+
+        // ===== 乱马1/2（300~310）=====
+        Def(300, "早乙女乱马", Rarity.SSR, "乱马1/2"),
+        Def(301, "天道茜", Rarity.SR, "乱马1/2"),
+        Def(302, "早乙女天道", Rarity.R, "乱马1/2"),
+        Def(303, "早乙女玄马", Rarity.R, "乱马1/2"),
+        Def(304, "天道靡", Rarity.R, "乱马1/2"),
+        Def(305, "天道霞", Rarity.R, "乱马1/2"),
+        Def(306, "响良牙", Rarity.R, "乱马1/2"),
+        Def(307, "珊璞", Rarity.R, "乱马1/2"),
+        Def(308, "八宝斋", Rarity.N, "乱马1/2"),
+        Def(309, "沐丝", Rarity.N, "乱马1/2"),
+        Def(310, "右京·橘", Rarity.N, "乱马1/2"),
+
+        // ===== 幼女战记（311~314）=====
+        Def(311, "谭雅·提古雷查夫", Rarity.SSR, "幼女战记"),
+        Def(312, "雷尔·马格纳", Rarity.SR, "幼女战记"),
+        Def(313, "埃里希·冯·勒尔根", Rarity.R, "幼女战记"),
+        Def(314, "威利巴尔德·冯·尤勒", Rarity.R, "幼女战记"),
+
+        // ===== 擅长逃跑的殿下（315~319）=====
+        Def(315, "北畠显家", Rarity.SSR, "擅长逃跑的殿下"),
+        Def(316, "斯波海斗", Rarity.SR, "擅长逃跑的殿下"),
+        Def(317, "诹访赖重", Rarity.R, "擅长逃跑的殿下"),
+        Def(318, "小野禅", Rarity.R, "擅长逃跑的殿下"),
+        Def(319, "雫", Rarity.R, "擅长逃跑的殿下"),
+
+        // ===== Fate/strange Fake（320~326）=====
+        Def(320, "恩奇都", Rarity.SSR, "Fate"),
+        Def(321, "巴泽特·弗拉加·马克雷密斯", Rarity.SR, "Fate"),
+        Def(322, "蒂妮·切尔克", Rarity.SR, "Fate"),
+        Def(323, "艾梅洛二世", Rarity.R, "Fate"),
+        Def(324, "菲莉娅", Rarity.R, "Fate"),
+        Def(325, "弗拉德三世", Rarity.R, "Fate"),
+        Def(326, "伊斯卡达尔", Rarity.R, "Fate"),
+
+        // ===== 异兽魔都（327~332）=====
+        Def(327, "开曼", Rarity.SSR, "异兽魔都"),
+        Def(328, "二阶堂", Rarity.SR, "异兽魔都"),
+        Def(329, "心", Rarity.R, "异兽魔都"),
+        Def(330, "能井", Rarity.R, "异兽魔都"),
+        Def(331, "烟", Rarity.R, "异兽魔都"),
+        Def(332, "茶屋", Rarity.R, "异兽魔都"),
     )
 
     /** 角色所属作品 / 企划（供卡面展示） */
@@ -226,7 +450,7 @@ object CardCatalog {
 
     fun seriesOf(cardId: Int): String = SERIES[cardId] ?: ""
 
-    /** 内置卡池（146 张真实角色） */
+    /** 内置卡池（332 张真实角色） */
     val CARD_POOL: List<CardEntity> = DEFS.map {
         CardEntity(it.id, it.name, it.rarity, placeholderImage(it.id, it.rarity))
     }
