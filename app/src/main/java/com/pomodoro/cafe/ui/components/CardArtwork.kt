@@ -74,10 +74,10 @@ fun CardArtwork(
                 },
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(6.dp)
+                modifier = Modifier.padding(4.dp)
             )
         }
     }
