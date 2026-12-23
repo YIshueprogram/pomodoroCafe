@@ -325,6 +325,35 @@ class TimerEngine(
         onStateChanged?.invoke()
     }
 
+    /**
+     * 随时结束本次计时（结束按钮）：
+     * 先把 RUNNING 期间真实流逝的专注秒数结算掉（用了多久加多久经验/学习时长），
+     * 再停止计时、恢复当前阶段满时长并回到 IDLE，保留本轮已完成轮次。
+     */
+    fun finish() {
+        val now = System.currentTimeMillis()
+        val s = _state.value
+        if (s.status == TimerStatus.RUNNING && lastRealMs > 0L) {
+            val elapsedMs = (now - lastRealMs).coerceAtLeast(0L)
+            val phaseRemainingBefore = remainingMs.coerceAtLeast(0L)
+            lastRealMs = now
+            remainingMs = (remainingMs - elapsedMs).coerceAtLeast(0L)
+            if (s.phase == Phase.FOCUS) {
+                unsettledFocusMs += elapsedMs.coerceAtMost(phaseRemainingBefore)
+            }
+        }
+        settleFocus(now)
+        val secs = phaseSeconds(s.phase)
+        remainingMs = secs * 1000L
+        lastRealMs = now
+        _state.value = s.copy(
+            totalSeconds = secs,
+            remainingSeconds = secs,
+            status = TimerStatus.IDLE
+        )
+        onStateChanged?.invoke()
+    }
+
     /** 跳到下一阶段（跳过按钮）；已专注的真实时长会在 settleFocus 中结算 */
     fun skip() {
         if (_state.value.cycleCompleted) {

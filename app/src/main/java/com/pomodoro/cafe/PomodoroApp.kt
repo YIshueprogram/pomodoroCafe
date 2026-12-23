@@ -9,6 +9,7 @@ import com.pomodoro.cafe.data.TimerSettingsEntity
 import com.pomodoro.cafe.domain.FocusDeltaEvent
 import com.pomodoro.cafe.domain.LevelSystem
 import com.pomodoro.cafe.domain.TimerStatus
+import com.pomodoro.cafe.service.SoundEffects
 import com.pomodoro.cafe.service.TimerPersistence
 import com.pomodoro.cafe.service.TimerService
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +35,7 @@ class PomodoroApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        SoundEffects.init(this)
         val engine = TimerService.engine
 
         // 引擎状态每次变化都落盘，进程被杀/重启后可按真实时间恢复
@@ -107,6 +109,7 @@ class PomodoroApp : Application() {
                 )
             )
             if (result.levelsGained > 0) {
+                SoundEffects.playLevelUp()
                 _globalToast.tryEmit("升级啦！Lv.${result.newLevel}，获得 ${result.levelsGained} 个卡包")
             }
         }

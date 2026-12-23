@@ -14,6 +14,7 @@ import com.pomodoro.cafe.data.TaskEntity
 import com.pomodoro.cafe.data.TimerSettingsEntity
 import com.pomodoro.cafe.domain.GachaEngine
 import com.pomodoro.cafe.service.MusicPlayer
+import com.pomodoro.cafe.service.SoundEffects
 import com.pomodoro.cafe.service.TimerService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -166,6 +167,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun skipPhase() {
         TimerService.engine.skip()
+    }
+
+    /** 随时结束本次计时：结算真实专注时长、停止后台服务，并播放轻盈升级音效 */
+    fun finishTimer() {
+        TimerService.engine.finish()
+        TimerService.stop(getApplication())
+        SoundEffects.playLevelUp()
     }
 
     fun switchPhase(phase: com.pomodoro.cafe.domain.Phase) {

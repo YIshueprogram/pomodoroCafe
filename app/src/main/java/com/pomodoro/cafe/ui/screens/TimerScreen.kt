@@ -320,6 +320,22 @@ fun TimerScreen(viewModel: MainViewModel) {
             }
         }
 
+        Spacer(Modifier.height(16.dp))
+
+        // 随时结束本次计时：结算已专注时长并播放轻盈升级音效
+        OutlinedButton(
+            onClick = { viewModel.finishTimer() },
+            shape = RoundedCornerShape(24.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                contentColor = TomatoRed
+            ),
+            modifier = Modifier
+                .fillMaxWidth(0.6f)
+                .height(44.dp)
+        ) {
+            Text("结束本次", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        }
+
         Spacer(Modifier.height(28.dp))
     }
 
