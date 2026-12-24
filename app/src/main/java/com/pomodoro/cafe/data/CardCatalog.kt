@@ -450,6 +450,62 @@ object CardCatalog {
 
     fun seriesOf(cardId: Int): String = SERIES[cardId] ?: ""
 
+    /** 题材大类：把作品归类，供查卡器按字段筛选 */
+    object Genre {
+        const val ACTION = "热血战斗"
+        const val FANTASY = "奇幻异世界"
+        const val SCHOOL = "校园日常"
+        const val BAND = "乐队企划"
+        const val GAME = "二游"
+        const val PERSONA = "女神异闻录"
+
+        val ALL = listOf(ACTION, FANTASY, SCHOOL, BAND, GAME, PERSONA)
+    }
+
+    private val SERIES_GENRE: Map<String, String> = mapOf(
+        // 热血战斗
+        "咒术回战" to Genre.ACTION,
+        "鬼灭之刃" to Genre.ACTION,
+        "进击的巨人" to Genre.ACTION,
+        "BLEACH 千年血战篇" to Genre.ACTION,
+        "JoJo 飙马野郎" to Genre.ACTION,
+        "地狱乐" to Genre.ACTION,
+        "黑色五叶草" to Genre.ACTION,
+        "擅长逃跑的殿下" to Genre.ACTION,
+        "异兽魔都" to Genre.ACTION,
+        // 奇幻异世界
+        "Fate" to Genre.FANTASY,
+        "超时空辉夜姬!" to Genre.FANTASY,
+        "葬送的芙莉莲" to Genre.FANTASY,
+        "药屋少女的呢喃" to Genre.FANTASY,
+        "幼女战记" to Genre.FANTASY,
+        "Re:从零开始的异世界生活" to Genre.FANTASY,
+        "无职转生" to Genre.FANTASY,
+        // 校园日常
+        "我推的孩子" to Genre.SCHOOL,
+        "青春之箱" to Genre.SCHOOL,
+        "碧蓝之海" to Genre.SCHOOL,
+        "乱马1/2" to Genre.SCHOOL,
+        // 二游
+        "原神" to Genre.GAME,
+        "崩坏：星穹铁道" to Genre.GAME,
+        // 女神异闻录
+        "P3R" to Genre.PERSONA,
+        "P4R" to Genre.PERSONA,
+        "P5R" to Genre.PERSONA,
+    )
+
+    /** 作品所属题材大类；邦多利各乐队与孤独摇滚归入「乐队企划」 */
+    fun genreOf(series: String): String = when {
+        series.startsWith("邦多利·") || series == "孤独摇滚!" -> Genre.BAND
+        else -> SERIES_GENRE[series] ?: Genre.FANTASY
+    }
+
+    fun genreOfCard(cardId: Int): String = genreOf(seriesOf(cardId))
+
+    /** 卡池中出现过的全部作品 IP（去重，保持定义顺序） */
+    val ALL_SERIES: List<String> = DEFS.map { it.series }.distinct()
+
     /** 内置卡池（332 张真实角色） */
     val CARD_POOL: List<CardEntity> = DEFS.map {
         CardEntity(it.id, it.name, it.rarity, placeholderImage(it.id, it.rarity))

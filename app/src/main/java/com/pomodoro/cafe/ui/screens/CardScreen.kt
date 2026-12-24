@@ -2,9 +2,17 @@ package com.pomodoro.cafe.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,20 +23,30 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,14 +55,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pomodoro.cafe.data.CardCatalog
 import com.pomodoro.cafe.data.CardEntity
+import com.pomodoro.cafe.data.PlayerEntity
 import com.pomodoro.cafe.ui.MainViewModel
 import com.pomodoro.cafe.ui.components.CardArtwork
 import com.pomodoro.cafe.ui.theme.CreamBg
 import com.pomodoro.cafe.ui.theme.TextSecondary
+import com.pomodoro.cafe.ui.theme.TomatoRed
+
+private const val PAGE_SIZE = 6
 
 @Composable
 fun CardScreen(viewModel: MainViewModel) {
@@ -54,6 +77,8 @@ fun CardScreen(viewModel: MainViewModel) {
 
     val obtainedCount = progress.first
     val totalCount = progress.second
+
+    var tab by remember { mutableIntStateOf(0) }
 
     // 当前正在设置卡面的卡片
     var editingCard by remember { mutableStateOf<CardEntity?>(null) }
@@ -67,24 +92,101 @@ fun CardScreen(viewModel: MainViewModel) {
         editingCard = null
     }
 
+    // 仓库排序：已获得排最前（按获得时间倒序），未获得按 cardId 升序
+    val sortedCards = remember(cards) {
+        cards.sortedWith(
+            compareByDescending<CardEntity> { it.obtained }
+                .thenByDescending { it.obtainedAt }
+                .thenBy { it.cardId }
+        )
+    }
+    val totalPages = (sortedCards.size + PAGE_SIZE - 1) / PAGE_SIZE
+    var page by remember { mutableIntStateOf(0) }
+    LaunchedEffect(totalPages) {
+        if (totalPages > 0 && page >= totalPages) page = totalPages - 1
+    }
+
+    // 已解锁的作品 IP：抽到过该 IP 任意一张卡才算解锁
+    val unlockedSeries = remember(cards) {
+        cards.filter { it.obtained }
+            .map { CardCatalog.seriesOf(it.cardId) }
+            .filter { it.isNotBlank() }
+            .toSet()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(CreamBg)
-            .padding(20.dp)
     ) {
         Text(
             "卡牌仓库",
             style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.padding(top = 16.dp)
-        )
-        Text(
-            "点已抽到的卡，可从相册选该角色截图替换卡面",
-            style = MaterialTheme.typography.labelMedium,
-            color = TextSecondary,
-            modifier = Modifier.padding(top = 2.dp)
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp)
         )
 
+        TabRow(
+            selectedTabIndex = tab,
+            containerColor = CreamBg,
+            contentColor = TomatoRed
+        ) {
+            Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("仓库") })
+            Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("查卡器") })
+        }
+
+        when (tab) {
+            0 -> WarehouseTab(
+                sortedCards = sortedCards,
+                page = page,
+                totalPages = totalPages,
+                player = player,
+                obtainedCount = obtainedCount,
+                totalCount = totalCount,
+                onPageChange = { page = it.coerceIn(0, (totalPages - 1).coerceAtLeast(0)) },
+                onDraw = { viewModel.drawCard() },
+                onCardClick = { editingCard = it }
+            )
+            1 -> FinderTab(
+                cards = cards,
+                unlockedSeries = unlockedSeries,
+                onCardClick = { editingCard = it }
+            )
+        }
+    }
+
+    // 卡面设置弹窗
+    editingCard?.let { card ->
+        CardImageDialog(
+            card = card,
+            onPickImage = { imagePicker.launch(arrayOf("image/*")) },
+            onReset = {
+                viewModel.resetCardImage(card)
+                editingCard = null
+            },
+            onDismiss = { editingCard = null }
+        )
+    }
+}
+
+/** 分页仓库页：每页 6 张，已获得优先 */
+@Composable
+private fun WarehouseTab(
+    sortedCards: List<CardEntity>,
+    page: Int,
+    totalPages: Int,
+    player: PlayerEntity,
+    obtainedCount: Int,
+    totalCount: Int,
+    onPageChange: (Int) -> Unit,
+    onDraw: () -> Unit,
+    onCardClick: (CardEntity) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+    ) {
         // 收集进度
         Card(
             modifier = Modifier
@@ -127,7 +229,7 @@ fun CardScreen(viewModel: MainViewModel) {
 
         // 抽卡按钮
         Button(
-            onClick = { viewModel.drawCard() },
+            onClick = onDraw,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp)
         ) {
@@ -140,36 +242,318 @@ fun CardScreen(viewModel: MainViewModel) {
         }
 
         Spacer(Modifier.height(12.dp))
+        Text(
+            "已获得的卡排在最前 · 每页 6 张 · 点已获得的卡可换卡面",
+            fontSize = 11.sp,
+            color = TextSecondary
+        )
+        Spacer(Modifier.height(8.dp))
 
-        // 卡片网格
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(cards, key = { it.cardId }) { card ->
-                CardItem(
-                    card = card,
-                    onClick = {
-                        if (card.obtained) editingCard = card
+        // 当前页卡片（3 × 2 固定网格，带平滑翻页过渡）
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                if (targetState > initialState) {
+                    (slideInHorizontally(animationSpec = tween(260)) { it / 5 } + fadeIn(tween(260))) togetherWith
+                        (slideOutHorizontally(animationSpec = tween(260)) { -it / 5 } + fadeOut(tween(260)))
+                } else {
+                    (slideInHorizontally(animationSpec = tween(260)) { -it / 5 } + fadeIn(tween(260))) togetherWith
+                        (slideOutHorizontally(animationSpec = tween(260)) { it / 5 } + fadeOut(tween(260)))
+                }
+            },
+            label = "cardPage"
+        ) { p ->
+            val items = sortedCards.drop(p * PAGE_SIZE).take(PAGE_SIZE)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (row in 0 until 2) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        for (col in 0 until 3) {
+                            val idx = row * 3 + col
+                            Box(Modifier.weight(1f)) {
+                                if (idx < items.size) {
+                                    val card = items[idx]
+                                    CardItem(
+                                        card = card,
+                                        onClick = { if (card.obtained) onCardClick(card) }
+                                    )
+                                } else {
+                                    Spacer(Modifier.fillMaxWidth().aspectRatio(3f / 4f))
+                                }
+                            }
+                        }
                     }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // 翻页控件
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            TextButton(
+                onClick = { onPageChange(page - 1) },
+                enabled = page > 0
+            ) { Text("‹ 上一页", fontSize = 13.sp) }
+            Text(
+                "第 ${page + 1} / ${totalPages.coerceAtLeast(1)} 页",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = TextSecondary
+            )
+            TextButton(
+                onClick = { onPageChange(page + 1) },
+                enabled = page < totalPages - 1
+            ) { Text("下一页 ›", fontSize = 13.sp) }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+/** 查卡器页：按题材 / 作品 / 稀有度 / 获得状态 / 角色名检索，仅可搜已解锁 IP */
+@Composable
+private fun FinderTab(
+    cards: List<CardEntity>,
+    unlockedSeries: Set<String>,
+    onCardClick: (CardEntity) -> Unit
+) {
+    var genre by remember { mutableStateOf("全部") }
+    var series by remember { mutableStateOf("全部") }
+    var rarity by remember { mutableIntStateOf(0) } // 0=全部
+    var obtained by remember { mutableIntStateOf(0) } // 0=全部 1=已获得 2=未获得
+    var keyword by remember { mutableStateOf("") }
+
+    // 仅在已解锁 IP 范围内检索（未解锁 IP 完全隐藏，保留盲盒惊喜）
+    val pool = remember(cards, unlockedSeries) {
+        cards.filter { CardCatalog.seriesOf(it.cardId) in unlockedSeries }
+    }
+    val seriesOptions = remember(pool, genre) {
+        pool.filter { genre == "全部" || CardCatalog.genreOfCard(it.cardId) == genre }
+            .map { CardCatalog.seriesOf(it.cardId) }
+            .distinct()
+            .sorted()
+    }
+    val results = remember(pool, genre, series, rarity, obtained, keyword) {
+        val kw = keyword.trim()
+        pool.filter { c ->
+            (genre == "全部" || CardCatalog.genreOfCard(c.cardId) == genre) &&
+                (series == "全部" || CardCatalog.seriesOf(c.cardId) == series) &&
+                (rarity == 0 || c.rarity == rarity) &&
+                (obtained == 0 || (obtained == 1) == c.obtained) &&
+                (kw.isBlank() || c.name.contains(kw, ignoreCase = true))
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.height(10.dp))
+        // 解锁说明
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xFFF5EDE2),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("🔍 查卡器", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        "已解锁 ${unlockedSeries.size} / ${CardCatalog.ALL_SERIES.size} 个作品",
+                        fontSize = 11.sp,
+                        color = TextSecondary
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "抽到某作品任意一张卡后，才能检索该作品的角色，保留盲盒惊喜",
+                    fontSize = 11.sp,
+                    color = TextSecondary
+                )
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        OutlinedTextField(
+            value = keyword,
+            onValueChange = { keyword = it },
+            placeholder = { Text("输入角色名，如：后藤一里", fontSize = 12.sp) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp)
+        )
+
+        Spacer(Modifier.height(8.dp))
+        FilterChipRow(
+            label = "题材",
+            options = listOf("全部") + CardCatalog.Genre.ALL,
+            selected = genre
+        ) { genre = it; series = "全部" }
+        FilterChipRow(
+            label = "作品",
+            options = listOf("全部") + seriesOptions,
+            selected = series
+        ) { series = it }
+        FilterChipRow(
+            label = "稀有度",
+            options = listOf("全部", "SSR", "SR", "R", "N"),
+            selected = when (rarity) {
+                4 -> "SSR"; 3 -> "SR"; 2 -> "R"; 1 -> "N"; else -> "全部"
+            }
+        ) {
+            rarity = when (it) {
+                "SSR" -> 4; "SR" -> 3; "R" -> 2; "N" -> 1; else -> 0
+            }
+        }
+        FilterChipRow(
+            label = "状态",
+            options = listOf("全部", "已获得", "未获得"),
+            selected = when (obtained) {
+                1 -> "已获得"; 2 -> "未获得"; else -> "全部"
+            }
+        ) {
+            obtained = when (it) {
+                "已获得" -> 1; "未获得" -> 2; else -> 0
+            }
+        }
+
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "找到 ${results.size} 位角色",
+            fontSize = 12.sp,
+            color = TextSecondary,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(6.dp))
+
+        if (unlockedSeries.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "还没有解锁任何作品\n抽到第一张卡后即可使用查卡器",
+                    fontSize = 13.sp,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(bottom = 12.dp)
+            ) {
+                items(results, key = { it.cardId }) { card ->
+                    FinderResultItem(
+                        card = card,
+                        onClick = { if (card.obtained) onCardClick(card) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilterChipRow(
+    label: String,
+    options: List<String>,
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text(label, fontSize = 11.sp, color = TextSecondary, modifier = Modifier.width(40.dp))
+        Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            options.forEach { opt ->
+                FilterChip(
+                    selected = opt == selected,
+                    onClick = { onSelect(opt) },
+                    label = { Text(opt, fontSize = 11.sp) }
                 )
             }
         }
     }
+    Spacer(Modifier.height(6.dp))
+}
 
-    // 卡面设置弹窗
-    editingCard?.let { card ->
-        CardImageDialog(
-            card = card,
-            onPickImage = { imagePicker.launch(arrayOf("image/*")) },
-            onReset = {
-                viewModel.resetCardImage(card)
-                editingCard = null
-            },
-            onDismiss = { editingCard = null }
-        )
+@Composable
+private fun FinderResultItem(card: CardEntity, onClick: () -> Unit) {
+    val series = CardCatalog.seriesOf(card.cardId)
+    val genre = CardCatalog.genreOfCard(card.cardId)
+    val rarityColor = Color(CardCatalog.Rarity.color(card.rarity))
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = if (card.obtained) Color.White else Color(0xFFF2ECE4),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick, enabled = card.obtained)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(10.dp)
+        ) {
+            if (card.obtained) {
+                CardArtwork(
+                    card = card,
+                    modifier = Modifier.size(width = 46.dp, height = 60.dp)
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(width = 46.dp, height = 60.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color(0xFFC9C4BC)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("?", color = Color(0xFF9A938A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    card.name,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1
+                )
+                Text(
+                    "$series · $genre",
+                    fontSize = 11.sp,
+                    color = TextSecondary,
+                    maxLines = 1
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    "${CardCatalog.Rarity.label(card.rarity)} · ${
+                        if (card.obtained) "已获得（点此换卡面）" else "未获得"
+                    }",
+                    fontSize = 10.sp,
+                    color = rarityColor,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
     }
 }
 
@@ -257,8 +641,9 @@ private fun CardImageDialog(
                 )
                 Spacer(Modifier.height(10.dp))
                 val series = CardCatalog.seriesOf(card.cardId)
+                val genre = CardCatalog.genreOfCard(card.cardId)
                 Text(
-                    if (series.isNotBlank()) "$series · ${CardCatalog.Rarity.label(card.rarity)}"
+                    if (series.isNotBlank()) "$series · $genre · ${CardCatalog.Rarity.label(card.rarity)}"
                     else CardCatalog.Rarity.label(card.rarity),
                     color = Color(CardCatalog.Rarity.color(card.rarity)),
                     fontWeight = FontWeight.Bold,
@@ -269,7 +654,7 @@ private fun CardImageDialog(
                     "提前截好该角色的图片，从相册选择后即为这张卡换上卡面",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    textAlign = TextAlign.Center
                 )
             }
         },
