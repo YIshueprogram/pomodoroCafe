@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TimerSettingsEntity::class,
         FocusSessionEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -93,6 +93,18 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * v4 -> v5：cards 表新增用户自制卡字段（作品/题材/是否自制），
+         * 内置卡留空走 CardCatalog 静态映射，已有抽卡进度与自定义卡图不丢失。
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cards` ADD COLUMN `series` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `cards` ADD COLUMN `genre` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `cards` ADD COLUMN `isCustom` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -100,7 +112,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "pomodoro_cafe.db"
                 )
-                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .fallbackToDestructiveMigration()
                     .build().also { INSTANCE = it }
             }

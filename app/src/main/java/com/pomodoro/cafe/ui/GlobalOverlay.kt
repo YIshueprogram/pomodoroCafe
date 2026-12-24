@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -85,7 +86,8 @@ fun GlobalOverlay(viewModel: MainViewModel) {
 @Composable
 private fun DrawResultDialog(card: CardEntity, onDismiss: () -> Unit) {
     val rarityColor = Color(CardCatalog.Rarity.color(card.rarity))
-    val series = CardCatalog.seriesOf(card.cardId)
+    val series = CardCatalog.seriesOfCard(card)
+    val isUR = card.rarity == CardCatalog.Rarity.UR
     val isHighRarity = card.rarity >= CardCatalog.Rarity.SR
 
     AlertDialog(
@@ -96,7 +98,11 @@ private fun DrawResultDialog(card: CardEntity, onDismiss: () -> Unit) {
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    if (isHighRarity) "抽到稀有角色！" else "获得新卡片！",
+                    when {
+                        isUR -> "✦ 传说 UR 降临！"
+                        isHighRarity -> "抽到稀有角色！"
+                        else -> "获得新卡片！"
+                    },
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = rarityColor
@@ -119,8 +125,22 @@ private fun DrawResultDialog(card: CardEntity, onDismiss: () -> Unit) {
                             .padding(4.dp)
                             .clip(RoundedCornerShape(20.dp))
                             .background(
-                                if (isHighRarity) rarityColor.copy(alpha = 0.35f)
-                                else rarityColor.copy(alpha = 0.18f)
+                                if (isUR) {
+                                    Brush.horizontalGradient(
+                                        listOf(
+                                            Color(0xFF9B3FE8).copy(alpha = 0.5f),
+                                            Color(0xFFE8B84B).copy(alpha = 0.5f),
+                                            Color(0xFFC04AE8).copy(alpha = 0.5f)
+                                        )
+                                    )
+                                } else {
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            rarityColor.copy(alpha = if (isHighRarity) 0.35f else 0.18f),
+                                            rarityColor.copy(alpha = if (isHighRarity) 0.35f else 0.18f)
+                                        )
+                                    )
+                                }
                             )
                             .padding(4.dp)
                     ) {

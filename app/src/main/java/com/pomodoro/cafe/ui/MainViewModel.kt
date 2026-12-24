@@ -56,6 +56,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val cards: StateFlow<List<CardEntity>> = db.cardDao().getAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** 用户自制 UR 卡列表 */
+    val customCards: StateFlow<List<CardEntity>> = db.cardDao().getCustom()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val player: StateFlow<PlayerEntity> = db.playerDao().getPlayer()
         .map { it ?: PlayerEntity() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), PlayerEntity())
@@ -282,6 +286,67 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearDrawResult() {
         _drawResult.value = null
+    }
+
+    /**
+     * 新建用户自制 UR 传说卡，加入抽卡池（obtained=false）。
+     * 角色名、作品/IP、题材由用户填写；卡面可选从相册导入。
+     */
+    fun addCustomCard(name: String, series: String, genre: String, imageUri: Uri? = null) {
+        viewModelScope.launch {
+            try {
+                val cleanName = name.trim()
+                val cleanSeries = series.trim().ifBlank { "自制角色" }
+                val cleanGenre = genre.trim().ifBlank { CardCatalog.Genre.CUSTOM }
+                if (cleanName.isBlank()) {
+                    _toast.value = "请填写角色名"
+                    return@launch
+                }
+                val app = getApplication<Application>()
+                val newId = maxOf(10000, (db.cardDao().maxCardId() ?: 0) + 1)
+                var imagePath = CardCatalog.placeholderImage(newId, CardCatalog.Rarity.UR)
+                if (imageUri != null) {
+                    val dir = app.filesDir.resolve("cards")
+                    dir.mkdirs()
+                    val ext = imageUri.lastPathSegment?.substringAfterLast('.', "")
+                        ?.takeIf { it.isNotBlank() && it.length <= 5 } ?: "jpg"
+                    val target = dir.resolve("card_${newId}_${System.currentTimeMillis()}.$ext")
+                    val input = app.contentResolver.openInputStream(imageUri)
+                        ?: throw IllegalStateException("无法读取所选图片")
+                    input.use { src -> target.outputStream().use { dst -> src.copyTo(dst) } }
+                    imagePath = target.absolutePath
+                }
+                db.cardDao().insertAll(
+                    listOf(
+                        CardEntity(
+                            cardId = newId,
+                            name = cleanName,
+                            rarity = CardCatalog.Rarity.UR,
+                            imagePath = imagePath,
+                            obtained = false,
+                            series = cleanSeries,
+                            genre = cleanGenre,
+                            isCustom = true
+                        )
+                    )
+                )
+                _toast.value = "UR「$cleanName」已加入卡池，抽中概率约 1%"
+            } catch (e: Exception) {
+                _toast.value = "创建自制卡失败：${e.message}"
+            }
+        }
+    }
+
+    /** 删除用户自制卡（同时清理其自定义卡图文件） */
+    fun deleteCustomCard(card: CardEntity) {
+        if (!card.isCustom) return
+        viewModelScope.launch {
+            db.cardDao().delete(card)
+            if (!CardCatalog.isDefaultImage(card.imagePath)) {
+                try { java.io.File(card.imagePath).delete() } catch (_: Exception) { }
+            }
+            _toast.value = "已删除自制卡「${card.name}」"
+        }
     }
 
     /** 为指定卡片导入自定义卡图（相册截图），拷贝进私有目录并保存路径 */

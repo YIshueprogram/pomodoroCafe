@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.pomodoro.cafe.data.CardCatalog
 import com.pomodoro.cafe.data.CardEntity
 import com.pomodoro.cafe.data.PlayerEntity
@@ -72,6 +73,7 @@ private const val PAGE_SIZE = 6
 @Composable
 fun CardScreen(viewModel: MainViewModel) {
     val cards by viewModel.cards.collectAsState()
+    val customCards by viewModel.customCards.collectAsState()
     val player by viewModel.player.collectAsState()
     val progress by viewModel.cardProgress.collectAsState()
 
@@ -92,6 +94,13 @@ fun CardScreen(viewModel: MainViewModel) {
         editingCard = null
     }
 
+    // 自制卡卡面选择
+    var creatingCustom by remember { mutableStateOf(false) }
+    var customImageUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val customImagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri -> customImageUri = uri }
+
     // 仓库排序：已获得排最前（按获得时间倒序），未获得按 cardId 升序
     val sortedCards = remember(cards) {
         cards.sortedWith(
@@ -106,12 +115,16 @@ fun CardScreen(viewModel: MainViewModel) {
         if (totalPages > 0 && page >= totalPages) page = totalPages - 1
     }
 
-    // 已解锁的作品 IP：抽到过该 IP 任意一张卡才算解锁
+    // 已解锁的作品 IP：抽到过该 IP 任意一张内置卡，或用户自己创建的自制卡 IP（始终可查）
     val unlockedSeries = remember(cards) {
-        cards.filter { it.obtained }
-            .map { CardCatalog.seriesOf(it.cardId) }
+        cards.filter { it.obtained || it.isCustom }
+            .map { CardCatalog.seriesOfCard(it) }
             .filter { it.isNotBlank() }
             .toSet()
+    }
+    val knownSeriesCount = remember(cards) {
+        (CardCatalog.ALL_SERIES + cards.map { CardCatalog.seriesOfCard(it) })
+            .filter { it.isNotBlank() }.toSet().size
     }
 
     Column(
@@ -132,6 +145,7 @@ fun CardScreen(viewModel: MainViewModel) {
         ) {
             Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("仓库") })
             Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("查卡器") })
+            Tab(selected = tab == 2, onClick = { tab = 2 }, text = { Text("自制UR") })
         }
 
         when (tab) {
@@ -149,7 +163,14 @@ fun CardScreen(viewModel: MainViewModel) {
             1 -> FinderTab(
                 cards = cards,
                 unlockedSeries = unlockedSeries,
+                knownSeriesCount = knownSeriesCount,
                 onCardClick = { editingCard = it }
+            )
+            2 -> CustomCardTab(
+                customCards = customCards,
+                onCreate = { creatingCustom = true },
+                onCardClick = { editingCard = it },
+                onDelete = { viewModel.deleteCustomCard(it) }
             )
         }
     }
@@ -164,6 +185,23 @@ fun CardScreen(viewModel: MainViewModel) {
                 editingCard = null
             },
             onDismiss = { editingCard = null }
+        )
+    }
+
+    // 新建自制 UR 卡弹窗
+    if (creatingCustom) {
+        CustomCardDialog(
+            imageUri = customImageUri,
+            onPickImage = { customImagePicker.launch(arrayOf("image/*")) },
+            onCreate = { name, series, genre ->
+                viewModel.addCustomCard(name, series, genre, customImageUri)
+                creatingCustom = false
+                customImageUri = null
+            },
+            onDismiss = {
+                creatingCustom = false
+                customImageUri = null
+            }
         )
     }
 }
@@ -318,6 +356,7 @@ private fun WarehouseTab(
 private fun FinderTab(
     cards: List<CardEntity>,
     unlockedSeries: Set<String>,
+    knownSeriesCount: Int,
     onCardClick: (CardEntity) -> Unit
 ) {
     var genre by remember { mutableStateOf("全部") }
@@ -328,19 +367,22 @@ private fun FinderTab(
 
     // 仅在已解锁 IP 范围内检索（未解锁 IP 完全隐藏，保留盲盒惊喜）
     val pool = remember(cards, unlockedSeries) {
-        cards.filter { CardCatalog.seriesOf(it.cardId) in unlockedSeries }
+        cards.filter { CardCatalog.seriesOfCard(it) in unlockedSeries }
+    }
+    val genreOptions = remember(pool) {
+        (CardCatalog.Genre.ALL + pool.map { CardCatalog.genreOfCard(it) }).distinct()
     }
     val seriesOptions = remember(pool, genre) {
-        pool.filter { genre == "全部" || CardCatalog.genreOfCard(it.cardId) == genre }
-            .map { CardCatalog.seriesOf(it.cardId) }
+        pool.filter { genre == "全部" || CardCatalog.genreOfCard(it) == genre }
+            .map { CardCatalog.seriesOfCard(it) }
             .distinct()
             .sorted()
     }
     val results = remember(pool, genre, series, rarity, obtained, keyword) {
         val kw = keyword.trim()
         pool.filter { c ->
-            (genre == "全部" || CardCatalog.genreOfCard(c.cardId) == genre) &&
-                (series == "全部" || CardCatalog.seriesOf(c.cardId) == series) &&
+            (genre == "全部" || CardCatalog.genreOfCard(c) == genre) &&
+                (series == "全部" || CardCatalog.seriesOfCard(c) == series) &&
                 (rarity == 0 || c.rarity == rarity) &&
                 (obtained == 0 || (obtained == 1) == c.obtained) &&
                 (kw.isBlank() || c.name.contains(kw, ignoreCase = true))
@@ -367,7 +409,7 @@ private fun FinderTab(
                 ) {
                     Text("🔍 查卡器", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     Text(
-                        "已解锁 ${unlockedSeries.size} / ${CardCatalog.ALL_SERIES.size} 个作品",
+                        "已解锁 ${unlockedSeries.size} / $knownSeriesCount 个作品",
                         fontSize = 11.sp,
                         color = TextSecondary
                     )
@@ -394,7 +436,7 @@ private fun FinderTab(
         Spacer(Modifier.height(8.dp))
         FilterChipRow(
             label = "题材",
-            options = listOf("全部") + CardCatalog.Genre.ALL,
+            options = listOf("全部") + genreOptions,
             selected = genre
         ) { genre = it; series = "全部" }
         FilterChipRow(
@@ -404,13 +446,13 @@ private fun FinderTab(
         ) { series = it }
         FilterChipRow(
             label = "稀有度",
-            options = listOf("全部", "SSR", "SR", "R", "N"),
+            options = listOf("全部", "UR", "SSR", "SR", "R", "N"),
             selected = when (rarity) {
-                4 -> "SSR"; 3 -> "SR"; 2 -> "R"; 1 -> "N"; else -> "全部"
+                5 -> "UR"; 4 -> "SSR"; 3 -> "SR"; 2 -> "R"; 1 -> "N"; else -> "全部"
             }
         ) {
             rarity = when (it) {
-                "SSR" -> 4; "SR" -> 3; "R" -> 2; "N" -> 1; else -> 0
+                "UR" -> 5; "SSR" -> 4; "SR" -> 3; "R" -> 2; "N" -> 1; else -> 0
             }
         }
         FilterChipRow(
@@ -467,6 +509,258 @@ private fun FinderTab(
     }
 }
 
+/** 自制 UR 卡管理页 */
+@Composable
+private fun CustomCardTab(
+    customCards: List<CardEntity>,
+    onCreate: () -> Unit,
+    onCardClick: (CardEntity) -> Unit,
+    onDelete: (CardEntity) -> Unit
+) {
+    var pendingDelete by remember { mutableStateOf<CardEntity?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp)
+    ) {
+        Spacer(Modifier.height(10.dp))
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = Color(0xFFF5EDE2),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    "✦ 自制 UR 传说卡",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = Color(CardCatalog.Rarity.color(CardCatalog.Rarity.UR))
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "自己填写角色名、作品、题材并选卡面，加入卡池参与抽卡。" +
+                        "UR 权重最低（约 1%），是最稀有的传说卡。",
+                    fontSize = 11.sp,
+                    color = TextSecondary
+                )
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Button(
+            onClick = onCreate,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Text("＋ 新建自制 UR 卡", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "已创建 ${customCards.size} 张自制卡 · 点已获得的卡可换卡面",
+            fontSize = 11.sp,
+            color = TextSecondary
+        )
+        Spacer(Modifier.height(8.dp))
+
+        if (customCards.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "还没有自制卡\n点上方按钮创建第一张 UR 传说卡吧",
+                    fontSize = 13.sp,
+                    color = TextSecondary,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(bottom = 12.dp)
+            ) {
+                items(customCards, key = { it.cardId }) { card ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (card.obtained) Color.White else Color(0xFFF2ECE4))
+                            .clickable(onClick = { if (card.obtained) onCardClick(card) })
+                            .padding(10.dp)
+                    ) {
+                        if (card.obtained) {
+                            CardArtwork(
+                                card = card,
+                                modifier = Modifier.size(width = 46.dp, height = 60.dp)
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 46.dp, height = 60.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(Color(0xFFC9C4BC)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("?", color = Color(0xFF9A938A), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                card.name,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1
+                            )
+                            Text(
+                                "${CardCatalog.seriesOfCard(card)} · ${CardCatalog.genreOfCard(card)}",
+                                fontSize = 11.sp,
+                                color = TextSecondary,
+                                maxLines = 1
+                            )
+                            Text(
+                                "UR · ${if (card.obtained) "已获得（点此换卡面）" else "在卡池中待抽取"}",
+                                fontSize = 10.sp,
+                                color = Color(CardCatalog.Rarity.color(CardCatalog.Rarity.UR)),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        TextButton(onClick = { pendingDelete = card }) {
+                            Text("删除", fontSize = 11.sp, color = TomatoRed)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingDelete?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("删除自制卡") },
+            text = { Text("确定要删除自制 UR 卡「${target.name}」吗？此操作不可恢复。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete(target)
+                    pendingDelete = null
+                }) { Text("删除", color = TomatoRed) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("取消") }
+            }
+        )
+    }
+}
+
+/** 新建自制 UR 卡表单：角色名 / 作品IP / 题材 / 卡面均由用户填写 */
+@Composable
+private fun CustomCardDialog(
+    imageUri: android.net.Uri?,
+    onPickImage: () -> Unit,
+    onCreate: (String, String, String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var series by remember { mutableStateOf("") }
+    var genre by remember { mutableStateOf(CardCatalog.Genre.CUSTOM) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                "✦ 新建自制 UR 卡",
+                fontWeight = FontWeight.Bold,
+                color = Color(CardCatalog.Rarity.color(CardCatalog.Rarity.UR))
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+            ) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("角色名 *") },
+                    placeholder = { Text("如：我自己的原创角色", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = series,
+                    onValueChange = { series = it },
+                    label = { Text("作品 / IP") },
+                    placeholder = { Text("如：我的原创世界（可留空）", fontSize = 12.sp) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                Text("题材（可直接输入，或点下方快捷选择）", fontSize = 11.sp, color = TextSecondary)
+                OutlinedTextField(
+                    value = genre,
+                    onValueChange = { genre = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    (listOf(CardCatalog.Genre.CUSTOM) + CardCatalog.Genre.ALL.dropLast(1)).forEach { g ->
+                        FilterChip(
+                            selected = genre == g,
+                            onClick = { genre = g },
+                            label = { Text(g, fontSize = 11.sp) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (imageUri != null) {
+                        AsyncImage(
+                            model = imageUri,
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(width = 40.dp, height = 52.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                        )
+                        Spacer(Modifier.width(10.dp))
+                    }
+                    TextButton(onClick = onPickImage) {
+                        Text(if (imageUri == null) "＋ 选择卡面图片（可选）" else "更换卡面图片")
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "创建后即进入抽卡池；抽中后可在仓库点开这张卡换卡面",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondary
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onCreate(name, series, genre) },
+                enabled = name.isNotBlank()
+            ) { Text("加入卡池") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
+}
+
 @Composable
 private fun FilterChipRow(
     label: String,
@@ -497,8 +791,8 @@ private fun FilterChipRow(
 
 @Composable
 private fun FinderResultItem(card: CardEntity, onClick: () -> Unit) {
-    val series = CardCatalog.seriesOf(card.cardId)
-    val genre = CardCatalog.genreOfCard(card.cardId)
+    val series = CardCatalog.seriesOfCard(card)
+    val genre = CardCatalog.genreOfCard(card)
     val rarityColor = Color(CardCatalog.Rarity.color(card.rarity))
 
     Surface(
@@ -560,7 +854,7 @@ private fun FinderResultItem(card: CardEntity, onClick: () -> Unit) {
 @Composable
 private fun CardItem(card: CardEntity, onClick: () -> Unit) {
     val rarityColor = Color(CardCatalog.Rarity.color(card.rarity))
-    val series = CardCatalog.seriesOf(card.cardId)
+    val series = CardCatalog.seriesOfCard(card)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -640,8 +934,8 @@ private fun CardImageDialog(
                         .aspectRatio(3f / 4f)
                 )
                 Spacer(Modifier.height(10.dp))
-                val series = CardCatalog.seriesOf(card.cardId)
-                val genre = CardCatalog.genreOfCard(card.cardId)
+                val series = CardCatalog.seriesOfCard(card)
+                val genre = CardCatalog.genreOfCard(card)
                 Text(
                     if (series.isNotBlank()) "$series · $genre · ${CardCatalog.Rarity.label(card.rarity)}"
                     else CardCatalog.Rarity.label(card.rarity),

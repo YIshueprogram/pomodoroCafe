@@ -47,6 +47,15 @@ fun CardArtwork(
             .background(
                 if (hasCustom && !loadFailed) {
                     Brush.verticalGradient(listOf(Color(0xFFEEEAE3), Color(0xFFE4DFD6)))
+                } else if (card.rarity == CardCatalog.Rarity.UR) {
+                    // UR 自制传说卡：紫罗兰 → 金 → 粉紫虹彩渐变
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF9B3FE8),
+                            Color(0xFFE8B84B),
+                            Color(0xFFC04AE8)
+                        )
+                    )
                 } else {
                     Brush.verticalGradient(
                         listOf(rarityColor.copy(alpha = 0.96f), rarityColor.copy(alpha = 0.62f))
@@ -64,7 +73,7 @@ fun CardArtwork(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            val series = CardCatalog.seriesOf(card.cardId)
+            val series = CardCatalog.seriesOfCard(card)
             Text(
                 text = buildString {
                     append(CardCatalog.Rarity.label(card.rarity))

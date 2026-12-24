@@ -2,11 +2,14 @@ package com.pomodoro.cafe.data
 
 /**
  * 内置卡池：对应现实中已登场的热门动漫 / 二次元游戏角色。
- * 稀有度按角色人气分配（人气越高稀有度越高）：SSR / SR / R / N。
+ * 稀有度按角色人气分配（人气越高稀有度越高）：UR / SSR / SR / R / N。
+ * 其中 UR 为「用户自制传说卡」，由用户自己填写角色名/作品/题材并从相册选卡面后加入卡池，
+ * 权重最低、最稀有；其余为内置真实角色卡。
  * 卡图默认使用按稀有度区分的占位卡面，可在「卡牌仓库」点任意已获得的卡，
  * 从相册选择该角色的截图替换，替换后的图片保存在应用私有目录，离线可用。
  *
- * 注意：cardId 1~146 与旧版保持一致，新增角色从 147 起顺延，保证已有抽卡进度与自定义卡图不丢失。
+ * 注意：cardId 1~332 与旧版保持一致，新增角色从 333 起顺延；用户自制卡从 10000 起分配，
+ * 保证已有抽卡进度与自定义卡图不丢失。
  */
 object CardCatalog {
 
@@ -16,12 +19,14 @@ object CardCatalog {
         const val R = 2
         const val SR = 3
         const val SSR = 4
+        const val UR = 5 // 用户自制传说卡
 
         fun label(r: Int) = when (r) {
             N -> "N"
             R -> "R"
             SR -> "SR"
             SSR -> "SSR"
+            UR -> "UR"
             else -> "N"
         }
 
@@ -30,6 +35,7 @@ object CardCatalog {
             R -> 0xFF7FA98B
             SR -> 0xFF7C9BE8
             SSR -> 0xFFE8B84B
+            UR -> 0xFFC04AE8 // 紫罗兰虹彩，高于 SSR 金
             else -> 0xFF9E9E9E
         }
 
@@ -38,6 +44,7 @@ object CardCatalog {
             R -> 28
             SR -> 10
             SSR -> 2
+            UR -> 1 // 最稀有
             else -> 60
         }
     }
@@ -443,6 +450,208 @@ object CardCatalog {
         Def(330, "能井", Rarity.R, "异兽魔都"),
         Def(331, "烟", Rarity.R, "异兽魔都"),
         Def(332, "茶屋", Rarity.R, "异兽魔都"),
+
+        // ===== 无畏契约（333~352）=====
+        Def(333, "捷风", Rarity.SSR, "无畏契约"),
+        Def(334, "芮娜", Rarity.SSR, "无畏契约"),
+        Def(335, "贤者", Rarity.SSR, "无畏契约"),
+        Def(336, "不死鸟", Rarity.SR, "无畏契约"),
+        Def(337, "蝰蛇", Rarity.SR, "无畏契约"),
+        Def(338, "幽影", Rarity.SR, "无畏契约"),
+        Def(339, "霓虹", Rarity.SR, "无畏契约"),
+        Def(340, "盖可", Rarity.SR, "无畏契约"),
+        Def(341, "零", Rarity.SR, "无畏契约"),
+        Def(342, "猎枭", Rarity.R, "无畏契约"),
+        Def(343, "雷兹", Rarity.R, "无畏契约"),
+        Def(344, "炼狱", Rarity.R, "无畏契约"),
+        Def(345, "铁臂", Rarity.R, "无畏契约"),
+        Def(346, "斯凯", Rarity.R, "无畏契约"),
+        Def(347, "星礠", Rarity.R, "无畏契约"),
+        Def(348, "K/O", Rarity.R, "无畏契约"),
+        Def(349, "尚勃勒", Rarity.R, "无畏契约"),
+        Def(350, "黑梦", Rarity.R, "无畏契约"),
+        Def(351, "暮蝶", Rarity.R, "无畏契约"),
+        Def(352, "维斯", Rarity.N, "无畏契约"),
+
+        // ===== 明日方舟（353~374）=====
+        Def(353, "能天使", Rarity.SSR, "明日方舟"),
+        Def(354, "银灰", Rarity.SSR, "明日方舟"),
+        Def(355, "阿米娅", Rarity.SSR, "明日方舟"),
+        Def(356, "凯尔希", Rarity.SSR, "明日方舟"),
+        Def(357, "斯卡蒂", Rarity.SSR, "明日方舟"),
+        Def(358, "塞雷娅", Rarity.SR, "明日方舟"),
+        Def(359, "W", Rarity.SR, "明日方舟"),
+        Def(360, "拉普兰德", Rarity.SR, "明日方舟"),
+        Def(361, "史尔特尔", Rarity.SR, "明日方舟"),
+        Def(362, "德克萨斯", Rarity.SR, "明日方舟"),
+        Def(363, "伊内丝", Rarity.SR, "明日方舟"),
+        Def(364, "塔露拉", Rarity.SR, "明日方舟"),
+        Def(365, "棘刺", Rarity.R, "明日方舟"),
+        Def(366, "星熊", Rarity.R, "明日方舟"),
+        Def(367, "陈", Rarity.R, "明日方舟"),
+        Def(368, "逻各斯", Rarity.R, "明日方舟"),
+        Def(369, "煌", Rarity.R, "明日方舟"),
+        Def(370, "令", Rarity.R, "明日方舟"),
+        Def(371, "玛恩纳", Rarity.N, "明日方舟"),
+        Def(372, "可露希尔", Rarity.N, "明日方舟"),
+        Def(373, "迷迭香", Rarity.N, "明日方舟"),
+        Def(374, "铃兰", Rarity.N, "明日方舟"),
+
+        // ===== 绝区零（375~400）=====
+        Def(375, "艾莲·乔", Rarity.SSR, "绝区零"),
+        Def(376, "星见雅", Rarity.SSR, "绝区零"),
+        Def(377, "仪玄", Rarity.SSR, "绝区零"),
+        Def(378, "叶瞬光", Rarity.SSR, "绝区零"),
+        Def(379, "薇薇安", Rarity.SSR, "绝区零"),
+        Def(380, "妮可·德玛拉", Rarity.SR, "绝区零"),
+        Def(381, "简·杜", Rarity.SR, "绝区零"),
+        Def(382, "伊芙琳·舒瓦利耶", Rarity.SR, "绝区零"),
+        Def(383, "朱鸢", Rarity.SR, "绝区零"),
+        Def(384, "月城柳", Rarity.SR, "绝区零"),
+        Def(385, "耀嘉音", Rarity.SR, "绝区零"),
+        Def(386, "蕾米埃尔", Rarity.SR, "绝区零"),
+        Def(387, "千夏", Rarity.SR, "绝区零"),
+        Def(388, "柏妮思", Rarity.R, "绝区零"),
+        Def(389, "橘福福", Rarity.R, "绝区零"),
+        Def(390, "安比·德玛拉", Rarity.R, "绝区零"),
+        Def(391, "爱丽丝·泰姆菲尔德", Rarity.R, "绝区零"),
+        Def(392, "青衣", Rarity.R, "绝区零"),
+        Def(393, "浅羽悠真", Rarity.R, "绝区零"),
+        Def(394, "莱特", Rarity.R, "绝区零"),
+        Def(395, "露西", Rarity.R, "绝区零"),
+        Def(396, "凯撒·金", Rarity.N, "绝区零"),
+        Def(397, "格莉丝·霍华德", Rarity.N, "绝区零"),
+        Def(398, "可琳·威克斯", Rarity.N, "绝区零"),
+        Def(399, "猫宫又奈", Rarity.N, "绝区零"),
+        Def(400, "11号", Rarity.N, "绝区零"),
+
+        // ===== 崩坏三（401~422）=====
+        Def(401, "爱莉希雅", Rarity.SSR, "崩坏三"),
+        Def(402, "琪亚娜·卡斯兰娜", Rarity.SSR, "崩坏三"),
+        Def(403, "雷电芽衣", Rarity.SSR, "崩坏三"),
+        Def(404, "布洛妮娅·扎伊切克", Rarity.SSR, "崩坏三"),
+        Def(405, "希娜狄雅", Rarity.SSR, "崩坏三"),
+        Def(406, "德丽莎·阿波卡利斯", Rarity.SR, "崩坏三"),
+        Def(407, "八重樱", Rarity.SR, "崩坏三"),
+        Def(408, "符华", Rarity.SR, "崩坏三"),
+        Def(409, "姬子", Rarity.SR, "崩坏三"),
+        Def(410, "帕朵菲莉丝", Rarity.SR, "崩坏三"),
+        Def(411, "梅比乌斯", Rarity.SR, "崩坏三"),
+        Def(412, "幽兰黛尔", Rarity.SR, "崩坏三"),
+        Def(413, "阿波尼亚", Rarity.R, "崩坏三"),
+        Def(414, "伊甸", Rarity.R, "崩坏三"),
+        Def(415, "丽塔·洛丝薇瑟", Rarity.R, "崩坏三"),
+        Def(416, "科拉莉", Rarity.R, "崩坏三"),
+        Def(417, "蕾耶拉", Rarity.R, "崩坏三"),
+        Def(418, "格蕾修", Rarity.R, "崩坏三"),
+        Def(419, "维尔薇", Rarity.N, "崩坏三"),
+        Def(420, "千劫", Rarity.N, "崩坏三"),
+        Def(421, "塞西莉亚·沙尼亚特", Rarity.N, "崩坏三"),
+        Def(422, "纳塔莎·希奥拉", Rarity.N, "崩坏三"),
+
+        // ===== LoveLive!（423~452）=====
+        Def(423, "高坂穗乃果", Rarity.SSR, "LoveLive!"),
+        Def(424, "矢泽妮可", Rarity.SSR, "LoveLive!"),
+        Def(425, "绚濑绘里", Rarity.SSR, "LoveLive!"),
+        Def(426, "高海千歌", Rarity.SSR, "LoveLive!"),
+        Def(427, "上原步梦", Rarity.SSR, "LoveLive!"),
+        Def(428, "南小鸟", Rarity.SR, "LoveLive!"),
+        Def(429, "园田海未", Rarity.SR, "LoveLive!"),
+        Def(430, "西木野真姬", Rarity.SR, "LoveLive!"),
+        Def(431, "星空凛", Rarity.SR, "LoveLive!"),
+        Def(432, "樱内梨子", Rarity.SR, "LoveLive!"),
+        Def(433, "黑泽黛雅", Rarity.SR, "LoveLive!"),
+        Def(434, "小原鞠莉", Rarity.SR, "LoveLive!"),
+        Def(435, "涩谷香音", Rarity.SR, "LoveLive!"),
+        Def(436, "东条希", Rarity.R, "LoveLive!"),
+        Def(437, "小泉花阳", Rarity.R, "LoveLive!"),
+        Def(438, "渡边曜", Rarity.R, "LoveLive!"),
+        Def(439, "津岛善子", Rarity.R, "LoveLive!"),
+        Def(440, "国木田花丸", Rarity.R, "LoveLive!"),
+        Def(441, "黑泽露比", Rarity.R, "LoveLive!"),
+        Def(442, "松浦果南", Rarity.R, "LoveLive!"),
+        Def(443, "中须霞", Rarity.R, "LoveLive!"),
+        Def(444, "唐可可", Rarity.R, "LoveLive!"),
+        Def(445, "优木雪菜", Rarity.N, "LoveLive!"),
+        Def(446, "朝香果林", Rarity.N, "LoveLive!"),
+        Def(447, "樱坂雫", Rarity.N, "LoveLive!"),
+        Def(448, "天王寺璃奈", Rarity.N, "LoveLive!"),
+        Def(449, "艾玛·维尔德", Rarity.N, "LoveLive!"),
+        Def(450, "宫下爱", Rarity.N, "LoveLive!"),
+        Def(451, "岚千砂都", Rarity.N, "LoveLive!"),
+        Def(452, "平安名堇", Rarity.N, "LoveLive!"),
+
+        // ===== 鸣潮（453~477）=====
+        Def(453, "今汐", Rarity.SSR, "鸣潮"),
+        Def(454, "长离", Rarity.SSR, "鸣潮"),
+        Def(455, "守岸人", Rarity.SSR, "鸣潮"),
+        Def(456, "椿", Rarity.SSR, "鸣潮"),
+        Def(457, "爱弥斯", Rarity.SSR, "鸣潮"),
+        Def(458, "吟霖", Rarity.SR, "鸣潮"),
+        Def(459, "相里要", Rarity.SR, "鸣潮"),
+        Def(460, "维里奈", Rarity.SR, "鸣潮"),
+        Def(461, "卡提希娅", Rarity.SR, "鸣潮"),
+        Def(462, "千咲", Rarity.SR, "鸣潮"),
+        Def(463, "散华", Rarity.SR, "鸣潮"),
+        Def(464, "秧秧", Rarity.SR, "鸣潮"),
+        Def(465, "折枝", Rarity.SR, "鸣潮"),
+        Def(466, "忌炎", Rarity.R, "鸣潮"),
+        Def(467, "安可", Rarity.R, "鸣潮"),
+        Def(468, "莫特斐", Rarity.R, "鸣潮"),
+        Def(469, "凌阳", Rarity.R, "鸣潮"),
+        Def(470, "白芷", Rarity.R, "鸣潮"),
+        Def(471, "卡卡罗", Rarity.R, "鸣潮"),
+        Def(472, "鉴心", Rarity.R, "鸣潮"),
+        Def(473, "炽霞", Rarity.N, "鸣潮"),
+        Def(474, "渊武", Rarity.N, "鸣潮"),
+        Def(475, "秋水", Rarity.N, "鸣潮"),
+        Def(476, "釉瑚", Rarity.N, "鸣潮"),
+        Def(477, "丹瑾", Rarity.N, "鸣潮"),
+
+        // ===== 明日方舟：终末地（478~501）=====
+        Def(478, "艾尔黛拉", Rarity.SSR, "明日方舟：终末地"),
+        Def(479, "莱万汀", Rarity.SSR, "明日方舟：终末地"),
+        Def(480, "别礼", Rarity.SSR, "明日方舟：终末地"),
+        Def(481, "管理员", Rarity.SSR, "明日方舟：终末地"),
+        Def(482, "伊冯", Rarity.SSR, "明日方舟：终末地"),
+        Def(483, "余烬", Rarity.SR, "明日方舟：终末地"),
+        Def(484, "黎风", Rarity.SR, "明日方舟：终末地"),
+        Def(485, "骏卫", Rarity.SR, "明日方舟：终末地"),
+        Def(486, "洁尔佩塔", Rarity.SR, "明日方舟：终末地"),
+        Def(487, "庄方宜", Rarity.SR, "明日方舟：终末地"),
+        Def(488, "佩丽卡", Rarity.SR, "明日方舟：终末地"),
+        Def(489, "陈千语", Rarity.SR, "明日方舟：终末地"),
+        Def(490, "昼雪", Rarity.R, "明日方舟：终末地"),
+        Def(491, "狼卫", Rarity.R, "明日方舟：终末地"),
+        Def(492, "赛希", Rarity.R, "明日方舟：终末地"),
+        Def(493, "艾维文娜", Rarity.R, "明日方舟：终末地"),
+        Def(494, "大潘", Rarity.R, "明日方舟：终末地"),
+        Def(495, "弧光", Rarity.R, "明日方舟：终末地"),
+        Def(496, "阿列什", Rarity.N, "明日方舟：终末地"),
+        Def(497, "秋栗", Rarity.N, "明日方舟：终末地"),
+        Def(498, "安塔尔", Rarity.N, "明日方舟：终末地"),
+        Def(499, "卡契尔", Rarity.N, "明日方舟：终末地"),
+        Def(500, "萤石", Rarity.N, "明日方舟：终末地"),
+        Def(501, "埃特拉", Rarity.N, "明日方舟：终末地"),
+
+        // ===== 异环（502~518）=====
+        Def(502, "娜娜莉", Rarity.SSR, "异环"),
+        Def(503, "白藏", Rarity.SSR, "异环"),
+        Def(504, "安魂曲", Rarity.SSR, "异环"),
+        Def(505, "黑羽", Rarity.SSR, "异环"),
+        Def(506, "零", Rarity.SR, "异环"),
+        Def(507, "薄荷", Rarity.SR, "异环"),
+        Def(508, "早雾", Rarity.SR, "异环"),
+        Def(509, "哈索尔", Rarity.SR, "异环"),
+        Def(510, "残虹", Rarity.SR, "异环"),
+        Def(511, "真红", Rarity.SR, "异环"),
+        Def(512, "阿德勒", Rarity.R, "异环"),
+        Def(513, "埃德嘉", Rarity.R, "异环"),
+        Def(514, "灵可", Rarity.R, "异环"),
+        Def(515, "伊洛伊", Rarity.R, "异环"),
+        Def(516, "卡厄斯", Rarity.R, "异环"),
+        Def(517, "明音", Rarity.N, "异环"),
+        Def(518, "方斯", Rarity.N, "异环"),
     )
 
     /** 角色所属作品 / 企划（供卡面展示） */
@@ -458,8 +667,11 @@ object CardCatalog {
         const val BAND = "乐队企划"
         const val GAME = "二游"
         const val PERSONA = "女神异闻录"
+        const val IDOL = "学园偶像"
+        const val SHOOTER = "竞技射击"
+        const val CUSTOM = "自制传说"
 
-        val ALL = listOf(ACTION, FANTASY, SCHOOL, BAND, GAME, PERSONA)
+        val ALL = listOf(ACTION, FANTASY, SCHOOL, BAND, GAME, PERSONA, IDOL, SHOOTER, CUSTOM)
     }
 
     private val SERIES_GENRE: Map<String, String> = mapOf(
@@ -493,6 +705,16 @@ object CardCatalog {
         "P3R" to Genre.PERSONA,
         "P4R" to Genre.PERSONA,
         "P5R" to Genre.PERSONA,
+        // 学园偶像 / 竞技射击
+        "LoveLive!" to Genre.IDOL,
+        "无畏契约" to Genre.SHOOTER,
+        // 二游（新增）
+        "明日方舟" to Genre.GAME,
+        "明日方舟：终末地" to Genre.GAME,
+        "绝区零" to Genre.GAME,
+        "崩坏三" to Genre.GAME,
+        "鸣潮" to Genre.GAME,
+        "异环" to Genre.GAME,
     )
 
     /** 作品所属题材大类；邦多利各乐队与孤独摇滚归入「乐队企划」 */
@@ -503,10 +725,15 @@ object CardCatalog {
 
     fun genreOfCard(cardId: Int): String = genreOf(seriesOf(cardId))
 
+    /** 兼容内置卡与用户自制卡：自制卡的系列/题材存在 CardEntity 自有字段中 */
+    fun seriesOfCard(card: CardEntity): String = card.series.ifBlank { seriesOf(card.cardId) }
+
+    fun genreOfCard(card: CardEntity): String = card.genre.ifBlank { genreOfCard(card.cardId) }
+
     /** 卡池中出现过的全部作品 IP（去重，保持定义顺序） */
     val ALL_SERIES: List<String> = DEFS.map { it.series }.distinct()
 
-    /** 内置卡池（332 张真实角色） */
+    /** 内置卡池（518 张真实角色；用户自制 UR 卡运行时动态加入数据库） */
     val CARD_POOL: List<CardEntity> = DEFS.map {
         CardEntity(it.id, it.name, it.rarity, placeholderImage(it.id, it.rarity))
     }
