@@ -14,6 +14,7 @@ import com.pomodoro.cafe.data.SongEntity
 import com.pomodoro.cafe.data.TaskEntity
 import com.pomodoro.cafe.data.TimerSettingsEntity
 import com.pomodoro.cafe.domain.GachaEngine
+import com.pomodoro.cafe.domain.TimerStatus
 import com.pomodoro.cafe.service.MusicPlayer
 import com.pomodoro.cafe.service.SoundEffects
 import com.pomodoro.cafe.service.TimerService
@@ -152,6 +153,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun startTimer() {
         TimerService.start(getApplication())
         TimerService.engine.start()
+        SoundEffects.playStart()
     }
 
     fun pauseTimer() {
@@ -159,7 +161,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleTimer() {
+        val wasRunning = TimerService.engine.state.value.status == TimerStatus.RUNNING
         TimerService.engine.toggle()
+        if (!wasRunning && TimerService.engine.state.value.status == TimerStatus.RUNNING) {
+            SoundEffects.playStart()
+        }
     }
 
     fun resetTimer() {

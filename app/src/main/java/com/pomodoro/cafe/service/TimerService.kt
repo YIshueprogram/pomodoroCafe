@@ -97,7 +97,14 @@ class TimerService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_TOGGLE -> engine.toggle()
+            ACTION_TOGGLE -> {
+                val wasRunning = engine.state.value.status == TimerStatus.RUNNING
+                engine.toggle()
+                if (!wasRunning && engine.state.value.status == TimerStatus.RUNNING) {
+                    SoundEffects.init(applicationContext)
+                    SoundEffects.playStart()
+                }
+            }
             ACTION_TICK -> {
                 lastAlarmAt = 0L // 闹钟已触发，允许重新安排
                 val completed = engine.tick()

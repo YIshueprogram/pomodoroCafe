@@ -55,6 +55,9 @@ class PomodoroApp : Application() {
             TimerPersistence.restore(this@PomodoroApp, engine)
             val settings = withContext(Dispatchers.IO) {
                 seedDataIfNeeded()
+                // 一次性对账：以 focus_session 真实记录为准校准累计时长/等级/经验，
+                // 修复早期版本 player 已累计但每日记录缺失造成的数字不一致（卡包不回退）。
+                reconcilePlayerWithSessions()
                 database.timerSettingsDao().getSettings().first()
             } ?: TimerSettingsEntity()
             // 应用用户保存的自定义时长（设置无变化时短路，不会覆盖刚恢复的进度）
@@ -99,26 +102,34 @@ class PomodoroApp : Application() {
         }
     }
 
+    /**
+     * 以 focus_session 全部真实记录为唯一真相源，校准 player 的累计专注时长、等级与经验。
+     * 这样「累计专注」与「今日学习 / 近 7 天 / 学习日历」永远严格一致，不再受历史遗留数据影响。
+     * 升级时补发卡包；已获得的卡包与抽到的卡不回退。返回本次新升的等级数。
+     */
+    private suspend fun reconcilePlayerWithSessions(): Int {
+        val p = database.playerDao().getPlayer().first() ?: PlayerEntity()
+        val totalSeconds = database.focusSessionDao().totalSecondsOnce()
+        val trueMinutes = (totalSeconds / 60).toInt()
+        val remainder = (totalSeconds % 60).toInt()
+        val result = LevelSystem.addExp(1, 0, trueMinutes * LevelSystem.EXP_PER_MINUTE)
+        val levelsGained = (result.newLevel - p.level).coerceAtLeast(0)
+        val updated = p.copy(
+            level = result.newLevel,
+            exp = result.newExp,
+            totalFocusMinutes = trueMinutes,
+            expRemainderSeconds = remainder,
+            cardPacks = p.cardPacks + levelsGained
+        )
+        if (updated != p) database.playerDao().insert(updated)
+        return levelsGained
+    }
+
     /** 按实际专注秒数结算：用了多久就加多久经验与学习时长，常驻执行不依赖界面存活 */
     private suspend fun settleFocusDelta(event: FocusDeltaEvent) {
         val seconds = event.seconds.coerceAtLeast(0)
         if (seconds == 0) return
         withContext(Dispatchers.IO) {
-            val p = database.playerDao().getPlayer().first() ?: PlayerEntity()
-            val totalSec = p.expRemainderSeconds + seconds
-            val gainedMinutes = totalSec / 60
-            val remainder = totalSec % 60
-            val result = LevelSystem.addExp(
-                p.level, p.exp, gainedMinutes * LevelSystem.EXP_PER_MINUTE
-            )
-            val updated = p.copy(
-                level = result.newLevel,
-                exp = result.newExp,
-                cardPacks = p.cardPacks + result.levelsGained,
-                totalFocusMinutes = p.totalFocusMinutes + gainedMinutes,
-                expRemainderSeconds = remainder
-            )
-            database.playerDao().insert(updated)
             // 按实际秒数写入专注记录（归属到完成时刻的本地日期，跨午夜也准确）
             database.focusSessionDao().insert(
                 FocusSessionEntity(
@@ -127,9 +138,12 @@ class PomodoroApp : Application() {
                     completedAt = event.timestamp
                 )
             )
-            if (result.levelsGained > 0) {
+            // 从真实记录全量推导累计时长与等级，保证 player 与 focus_session 严格一致
+            val levelsGained = reconcilePlayerWithSessions()
+            if (levelsGained > 0) {
+                val lv = database.playerDao().getPlayer().first()?.level ?: 1
                 SoundEffects.playLevelUp()
-                _globalToast.tryEmit("升级啦！Lv.${result.newLevel}，获得 ${result.levelsGained} 个卡包")
+                _globalToast.tryEmit("升级啦！Lv.$lv，获得 $levelsGained 个卡包")
             }
         }
     }
